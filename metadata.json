@@ -1,0 +1,6 @@
+{
+  "name": "Custom Foto Strip",
+  "description": "Aplikasi desktop Windows untuk mendesain, mengedit, mengekspor PNG 300 DPI, dan mencetak foto strip kustom secara offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

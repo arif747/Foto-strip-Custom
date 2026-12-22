@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="108" fill="#111827"/>
+  <rect x="148" y="64" width="216" height="384" rx="18" fill="#FFFFFF"/>
+  <rect x="164" y="80" width="184" height="10" rx="3" fill="#1F2937"/>
+  <rect x="164" y="422" width="184" height="10" rx="3" fill="#1F2937"/>
+  <!-- Sprocket holes left -->
+  <rect x="164" y="106" width="16" height="22" rx="3" fill="#2563EB"/>
+  <rect x="164" y="152" width="16" height="22" rx="3" fill="#111827"/>
+  <rect x="164" y="198" width="16" height="22" rx="3" fill="#2563EB"/>
+  <rect x="164" y="244" width="16" height="22" rx="3" fill="#111827"/>
+  <rect x="164" y="290" width="16" height="22" rx="3" fill="#2563EB"/>
+  <rect x="164" y="336" width="16" height="22" rx="3" fill="#111827"/>
+  <rect x="164" y="382" width="16" height="22" rx="3" fill="#2563EB"/>
+  <!-- Sprocket holes right -->
+  <rect x="332" y="106" width="16" height="22" rx="3" fill="#2563EB"/>
+  <rect x="332" y="152" width="16" height="22" rx="3" fill="#111827"/>
+  <rect x="332" y="198" width="16" height="22" rx="3" fill="#2563EB"/>
+  <rect x="332" y="244" width="16" height="22" rx="3" fill="#111827"/>
+  <rect x="332" y="290" width="16" height="22" rx="3" fill="#2563EB"/>
+  <rect x="332" y="336" width="16" height="22" rx="3" fill="#111827"/>
+  <rect x="332" y="382" width="16" height="22" rx="3" fill="#2563EB"/>
+  <!-- 3 photo frames -->
+  <rect x="192" y="104" width="128" height="92" rx="6" fill="#2563EB"/>
+  <circle cx="228" cy="134" r="12" fill="#93C5FD"/>
+  <path d="M196 190L234 152L262 178L284 158L316 190H196Z" fill="#DBEAFE"/>
+  <rect x="192" y="210" width="128" height="92" rx="6" fill="#1E293B"/>
+  <circle cx="228" cy="240" r="12" fill="#FDE68A"/>
+  <path d="M196 296L238 254L266 282L286 262L316 296H196Z" fill="#94A3B8"/>
+  <rect x="192" y="316" width="128" height="92" rx="6" fill="#3B82F6"/>
+  <circle cx="228" cy="346" r="12" fill="#FFFFFF"/>
+  <path d="M196 402L236 362L264 388L288 368L316 402H196Z" fill="#EFF6FF"/>
+</svg>
