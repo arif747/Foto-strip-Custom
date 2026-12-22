@@ -1,0 +1,45 @@
+{
+  "appId": "com.arifraider.customfotostrip",
+  "productName": "Custom-Foto-Strip",
+  "copyright": "Copyright © 2026 BY: ARIF_RAIDER",
+  "directories": {
+    "output": "dist-electron"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json",
+    "!**/node_modules/**/*"
+  ],
+  "asar": true,
+  "forceCodeSigning": false,
+  "npmRebuild": false,
+  "nodeGypRebuild": false,
+  "buildDependenciesFromSource": false,
+  "win": {
+    "icon": "public/pwa-512x512.png",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "legalTrademarks": "Packaging Engine BY: ARIF_RAIDER"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Custom Foto Strip",
+    "artifactName": "Custom-Foto-Strip-Setup-${version}.${ext}"
+  },
+  "portable": {
+    "artifactName": "Custom-Foto-Strip-${version}-Portable.${ext}"
+  }
+}
