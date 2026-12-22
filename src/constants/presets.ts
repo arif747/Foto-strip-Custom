@@ -5,12 +5,14 @@ import type {
   PrintPaperMode,
   SidePattern,
   StripDesign,
+  StripSizePreset,
   ThemePreset,
 } from '../types/strip';
 
 export const STORAGE_CURRENT_KEY = 'customFotoStrip.current.v1';
 export const STORAGE_PROJECTS_KEY = 'customFotoStrip.projects.v1';
 export const STORAGE_DARKMODE_KEY = 'customFotoStrip.darkMode.v1';
+export const STORAGE_SIZE_PRESETS_KEY = 'customFotoStrip.sizePresets.v1';
 
 export const THEME_PRESETS: ThemePreset[] = [
   {
@@ -180,11 +182,29 @@ export const SIDE_PATTERN_OPTIONS: Array<{ value: SidePattern; label: string }> 
   { value: 'solid', label: 'Polos' },
 ];
 
-export const STRIP_SIZE_PRESETS = [
-  { id: 'mini', label: 'Mini Klasik', widthMm: 23, heightMm: 53 },
-  { id: 'medium', label: 'Medium', widthMm: 38, heightMm: 100 },
-  { id: 'classic2x6', label: 'Photobox 2×6"', widthMm: 50, heightMm: 150 },
+export const STRIP_SIZE_PRESETS: StripSizePreset[] = [
+  { id: 'mini', label: 'Mini Klasik', widthMm: 23, heightMm: 53, shape: 'rect', photoCount: 3 },
+  { id: 'medium', label: 'Medium', widthMm: 38, heightMm: 100, shape: 'rect', photoCount: 3 },
+  { id: 'classic2x6', label: 'Photobox 2×6"', widthMm: 50, heightMm: 150, shape: 'rect', photoCount: 3 },
+  { id: 'rect30x47', label: '30×47 (1 Foto)', widthMm: 30, heightMm: 47, shape: 'rect', photoCount: 1 },
+  { id: 'rect269x439', label: '26,9×43,9 mm', widthMm: 26.9, heightMm: 43.9, shape: 'rect', photoCount: 1 },
+  { id: 'circle36', label: 'Bulat 36 mm', widthMm: 36, heightMm: 36, shape: 'circle', photoCount: 1 },
 ];
+
+export function formatMmValue(val: number): string {
+  return Number.isInteger(val) ? String(val) : String(val).replace('.', ',');
+}
+
+export function formatStripDimension(
+  widthMm: number,
+  heightMm: number,
+  shape: 'rect' | 'circle' = 'rect'
+): string {
+  if (shape === 'circle') {
+    return `Ø ${formatMmValue(widthMm)} mm`;
+  }
+  return `${formatMmValue(widthMm)} × ${formatMmValue(heightMm)} mm`;
+}
 
 export const PHOTO_FILTER_OPTIONS: Array<{ value: PhotoFilter; label: string; css: string }> = [
   { value: 'normal', label: 'Normal', css: 'none' },
@@ -223,6 +243,8 @@ export function createDefaultDesign(): StripDesign {
     name: 'Foto Strip Baru',
     widthMm: 23,
     heightMm: 53,
+    shape: 'rect',
+    photoCount: 3,
     themeId: cinema.id,
     sidePattern: 'checker',
     colors: {

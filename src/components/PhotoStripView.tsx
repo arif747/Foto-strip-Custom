@@ -179,6 +179,11 @@ export const PhotoStripView: React.FC<PhotoStripViewProps> = ({
     opacity: bgOpacity,
   });
 
+  const isCircle = m.shape === 'circle';
+  const isCircleSingle = isCircle && m.photoCount === 1;
+  const visiblePhotos = design.photos.slice(0, m.photoCount);
+  const circleRimPadPx = Math.max(borderPx + 1.4 * u, (Math.min(widthPx, heightPx) / 2) * 0.16);
+
   return (
     <div
       ref={stripRef}
@@ -189,6 +194,7 @@ export const PhotoStripView: React.FC<PhotoStripViewProps> = ({
       style={{
         width: `${widthPx}px`,
         height: `${heightPx}px`,
+        borderRadius: isCircle ? '50%' : undefined,
         backgroundColor: design.colors.bg,
         border: `${borderPx}px solid ${design.colors.border}`,
         display: 'flex',
@@ -245,70 +251,71 @@ export const PhotoStripView: React.FC<PhotoStripViewProps> = ({
               style={getBgImageLayerStyle()}
             />
           )}
-          {design.photos.map((slot, index) => {
-            const isSelected = interactive && selectedPhotoIndex === index && !selectedStickerId;
-            return (
-              <div
-                key={slot.id}
-                onClick={(e) => {
-                  if (!interactive) return;
-                  e.stopPropagation();
-                  onSelectSticker?.(null);
-                  onSelectPhoto?.(index);
-                }}
-                onDragOver={(e) => {
-                  if (!interactive) return;
-                  e.preventDefault();
-                }}
-                onDrop={(e) => {
-                  if (!interactive) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const file = e.dataTransfer.files?.[0];
-                  if (file && onPhotoDrop) {
-                    onPhotoDrop(index, file);
-                  }
-                }}
-                className={`relative z-[1] w-full shrink-0 overflow-hidden ${interactive ? 'cursor-pointer group' : ''}`}
-                style={{
-                  height: `${photoHPx}px`,
-                  backgroundColor: design.colors.photoBg || '#171717',
-                  border: `${photoBorderPx}px solid ${design.colors.photoBorder}`,
-                }}
-              >
-                {slot.src ? (
-                  <img
-                    src={slot.src}
-                    alt={`Foto ${index + 1}`}
-                    draggable={false}
-                    className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-                    style={{
-                      transform: `translate(${slot.offsetX}%, ${slot.offsetY}%) rotate(${slot.rotation}deg) scale(${slot.zoom})`,
-                      filter: getFilterCss(slot.filter),
-                    }}
-                  />
-                ) : (
-                  showEmptyHint && (
-                    <div
-                      className="pointer-events-none absolute inset-0 flex items-center justify-center font-semibold tracking-wide text-slate-400"
-                      style={{ fontSize: `${Math.max(5, 2.0 * m.sW * u)}px` }}
-                    >
-                      FOTO {index + 1}
-                    </div>
-                  )
-                )}
+          {!isCircleSingle &&
+            visiblePhotos.map((slot, index) => {
+              const isSelected = interactive && selectedPhotoIndex === index && !selectedStickerId;
+              return (
+                <div
+                  key={slot.id}
+                  onClick={(e) => {
+                    if (!interactive) return;
+                    e.stopPropagation();
+                    onSelectSticker?.(null);
+                    onSelectPhoto?.(index);
+                  }}
+                  onDragOver={(e) => {
+                    if (!interactive) return;
+                    e.preventDefault();
+                  }}
+                  onDrop={(e) => {
+                    if (!interactive) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const file = e.dataTransfer.files?.[0];
+                    if (file && onPhotoDrop) {
+                      onPhotoDrop(index, file);
+                    }
+                  }}
+                  className={`relative z-[1] w-full shrink-0 overflow-hidden ${interactive ? 'cursor-pointer group' : ''}`}
+                  style={{
+                    height: `${photoHPx}px`,
+                    backgroundColor: design.colors.photoBg || '#171717',
+                    border: `${photoBorderPx}px solid ${design.colors.photoBorder}`,
+                  }}
+                >
+                  {slot.src ? (
+                    <img
+                      src={slot.src}
+                      alt={`Foto ${index + 1}`}
+                      draggable={false}
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                      style={{
+                        transform: `translate(${slot.offsetX}%, ${slot.offsetY}%) rotate(${slot.rotation}deg) scale(${slot.zoom})`,
+                        filter: getFilterCss(slot.filter),
+                      }}
+                    />
+                  ) : (
+                    showEmptyHint && (
+                      <div
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center font-semibold tracking-wide text-slate-400"
+                        style={{ fontSize: `${Math.max(5, 2.0 * m.sW * u)}px` }}
+                      >
+                        FOTO {index + 1}
+                      </div>
+                    )
+                  )}
 
-                {isSelected && (
-                  <div
-                    className="no-print pointer-events-none absolute inset-0 z-10"
-                    style={{
-                      boxShadow: 'inset 0 0 0 2px #2563EB',
-                    }}
-                  />
-                )}
-              </div>
-            );
-          })}
+                  {isSelected && (
+                    <div
+                      className="no-print pointer-events-none absolute inset-0 z-10"
+                      style={{
+                        boxShadow: 'inset 0 0 0 2px #2563EB',
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
         </div>
 
         {/* Right Side */}
@@ -399,6 +406,74 @@ export const PhotoStripView: React.FC<PhotoStripViewProps> = ({
           </span>
         )}
       </div>
+
+      {/* Circular Single Photo Slot (centered relative to full circle) */}
+      {isCircleSingle &&
+        (() => {
+          const slot = design.photos[0];
+          const isSelected = interactive && selectedPhotoIndex === 0 && !selectedStickerId;
+          const innerDiameter = Math.max(4, Math.min(widthPx, heightPx) - circleRimPadPx * 2);
+          return (
+            <div
+              onClick={(e) => {
+                if (!interactive) return;
+                e.stopPropagation();
+                onSelectSticker?.(null);
+                onSelectPhoto?.(0);
+              }}
+              onDragOver={(e) => {
+                if (!interactive) return;
+                e.preventDefault();
+              }}
+              onDrop={(e) => {
+                if (!interactive) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const file = e.dataTransfer.files?.[0];
+                if (file && onPhotoDrop) {
+                  onPhotoDrop(0, file);
+                }
+              }}
+              className={`absolute left-1/2 top-1/2 z-[4] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full ${
+                interactive ? 'cursor-pointer' : ''
+              }`}
+              style={{
+                width: `${innerDiameter}px`,
+                height: `${innerDiameter}px`,
+                backgroundColor: design.colors.photoBg || '#171717',
+                border: `${photoBorderPx}px solid ${design.colors.photoBorder}`,
+              }}
+            >
+              {slot.src ? (
+                <img
+                  src={slot.src}
+                  alt="Foto 1"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                  style={{
+                    transform: `translate(${slot.offsetX}%, ${slot.offsetY}%) rotate(${slot.rotation}deg) scale(${slot.zoom})`,
+                    filter: getFilterCss(slot.filter),
+                  }}
+                />
+              ) : (
+                showEmptyHint && (
+                  <div
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center font-semibold tracking-wide text-slate-400"
+                    style={{ fontSize: `${Math.max(6, 2.2 * m.sW * u)}px` }}
+                  >
+                    FOTO 1
+                  </div>
+                )
+              )}
+              {isSelected && (
+                <div
+                  className="no-print pointer-events-none absolute inset-0 z-10 rounded-full"
+                  style={{ boxShadow: 'inset 0 0 0 2px #2563EB' }}
+                />
+              )}
+            </div>
+          );
+        })()}
 
       {/* Draggable Custom Stickers */}
       {design.stickers.map((sticker) => {

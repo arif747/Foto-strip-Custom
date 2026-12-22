@@ -4,6 +4,8 @@ import type { PrintSettings, StripDesign } from '../types/strip';
 const CSS_PX_PER_MM = 96 / 25.4;
 
 export function getStripMetrics(design: StripDesign) {
+  const shape = design.shape ?? 'rect';
+  const photoCount = design.photoCount ?? 3;
   const sW = design.widthMm / 23;
   const sH = design.heightMm / 53;
   const rawBorderMm = parseFloat(design.colors.borderSize) || 0.4;
@@ -16,12 +18,18 @@ export function getStripMetrics(design: StripDesign) {
   const innerWidthMm = Math.max(1, design.widthMm - borderMm * 2 - sideMm * 2);
   const padYMm = 1.0 * sH;
   const availPhotoAreaMm = Math.max(1, filmHeightMm - padYMm * 2);
-  const photoHeightMm = availPhotoAreaMm * 0.295; // ~13.5mm on 50mm inner
-  const photoGapMm = Math.max(0, (availPhotoAreaMm - photoHeightMm * 3) / 4);
+  const photoHeightMm =
+    photoCount === 1 ? Math.max(1, availPhotoAreaMm - 1.6 * sH) : availPhotoAreaMm * 0.295;
+  const photoGapMm =
+    photoCount === 1
+      ? Math.max(0, (availPhotoAreaMm - photoHeightMm) / 2)
+      : Math.max(0, (availPhotoAreaMm - photoHeightMm * 3) / 4);
   const ornamentBasePx = parseFloat(design.ornamentSize) || 9;
   const ornamentMm = (ornamentBasePx / CSS_PX_PER_MM) * sW;
 
   return {
+    shape,
+    photoCount,
     borderMm,
     topBarMm,
     bottomBarMm,
@@ -177,10 +185,19 @@ export async function renderStripToCanvas(
   const centerX = originX + b + sideW;
   const centerW = Math.max(1, totalW - b * 2 - sideW * 2);
 
-  // Outer strip clip
+  const isCircle = m.shape === 'circle';
+  const cx = originX + totalW / 2;
+  const cy = originY + totalH / 2;
+  const outerR = Math.min(totalW, totalH) / 2;
+
+  // Outer strip clip (rectangle or circle)
   ctx.save();
   ctx.beginPath();
-  ctx.rect(originX, originY, totalW, totalH);
+  if (isCircle) {
+    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  } else {
+    ctx.rect(originX, originY, totalW, totalH);
+  }
   ctx.clip();
 
   // Background fill
@@ -302,18 +319,23 @@ export async function renderStripToCanvas(
     drawCustomBgRegion(centerX, filmY, centerW, filmH);
   }
 
-  // Photo slots
+  // Photo slots (supports 1 photo or 3 photos, circular inner frame when circle + 1 photo)
   const photoH = m.photoHeightMm * u;
   const padY = m.padYMm * u;
   const gapY = m.photoGapMm * u;
+  const isCircleSingle = isCircle && m.photoCount === 1;
 
-  for (let i = 0; i < 3; i++) {
-    const slot = design.photos[i];
-    const py = filmY + padY + gapY * (i + 1) + photoH * i;
+  if (isCircleSingle) {
+    const slot = design.photos[0];
+    const rimPad = Math.max(b + 1.4 * u, outerR * 0.16);
+    const photoR = Math.max(2, outerR - rimPad);
 
-    // Photo slot background
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, photoR, 0, Math.PI * 2);
     ctx.fillStyle = design.colors.photoBg || '#171717';
-    ctx.fillRect(centerX, py, centerW, photoH);
+    ctx.fill();
+    ctx.clip();
 
     if (slot.src) {
       const img = await loadImage(slot.src);
@@ -321,10 +343,10 @@ export async function renderStripToCanvas(
         drawCoverImage(
           ctx,
           img,
-          centerX,
-          py,
-          centerW,
-          photoH,
+          cx - photoR,
+          cy - photoR,
+          photoR * 2,
+          photoR * 2,
           slot.zoom,
           slot.offsetX,
           slot.offsetY,
@@ -335,23 +357,69 @@ export async function renderStripToCanvas(
     } else {
       ctx.save();
       ctx.fillStyle = '#94a3b8';
-      const labelSize = Math.max(6, 2.1 * m.sW * u);
+      const labelSize = Math.max(6, 2.2 * m.sW * u);
       ctx.font = `600 ${labelSize}px "Plus Jakarta Sans", Arial, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`FOTO ${i + 1}`, centerX + centerW / 2, py + photoH / 2);
+      ctx.fillText('FOTO 1', cx, cy);
       ctx.restore();
     }
+    ctx.restore();
 
-    // Photo frame border
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, photoR, 0, Math.PI * 2);
     ctx.strokeStyle = design.colors.photoBorder;
     ctx.lineWidth = photoBorder;
-    ctx.strokeRect(
-      centerX + photoBorder / 2,
-      py + photoBorder / 2,
-      centerW - photoBorder,
-      photoH - photoBorder
-    );
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    for (let i = 0; i < m.photoCount; i++) {
+      const slot = design.photos[i];
+      const py = filmY + padY + gapY * (i + 1) + photoH * i;
+
+      // Photo slot background
+      ctx.fillStyle = design.colors.photoBg || '#171717';
+      ctx.fillRect(centerX, py, centerW, photoH);
+
+      if (slot.src) {
+        const img = await loadImage(slot.src);
+        if (img) {
+          drawCoverImage(
+            ctx,
+            img,
+            centerX,
+            py,
+            centerW,
+            photoH,
+            slot.zoom,
+            slot.offsetX,
+            slot.offsetY,
+            slot.rotation,
+            getFilterCss(slot.filter)
+          );
+        }
+      } else {
+        ctx.save();
+        ctx.fillStyle = '#94a3b8';
+        const labelSize = Math.max(6, 2.1 * m.sW * u);
+        ctx.font = `600 ${labelSize}px "Plus Jakarta Sans", Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`FOTO ${i + 1}`, centerX + centerW / 2, py + photoH / 2);
+        ctx.restore();
+      }
+
+      // Photo frame border
+      ctx.strokeStyle = design.colors.photoBorder;
+      ctx.lineWidth = photoBorder;
+      ctx.strokeRect(
+        centerX + photoBorder / 2,
+        py + photoBorder / 2,
+        centerW - photoBorder,
+        photoH - photoBorder
+      );
+    }
   }
 
   // Preset 4-corner decor ornaments (exact positions matching prototype)
@@ -412,7 +480,13 @@ export async function renderStripToCanvas(
   ctx.save();
   ctx.strokeStyle = design.colors.border;
   ctx.lineWidth = b;
-  ctx.strokeRect(originX + b / 2, originY + b / 2, totalW - b, totalH - b);
+  if (isCircle) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(1, outerR - b / 2), 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    ctx.strokeRect(originX + b / 2, originY + b / 2, totalW - b, totalH - b);
+  }
   ctx.restore();
 }
 
@@ -502,7 +576,13 @@ export async function exportPrintSheetPng(
       const sw = design.widthMm * pxPerMm;
       const sh = design.heightMm * pxPerMm;
       const pad = 1.2 * pxPerMm;
-      ctx.strokeRect(ox - pad, oy - pad, sw + pad * 2, sh + pad * 2);
+      if ((design.shape ?? 'rect') === 'circle') {
+        ctx.beginPath();
+        ctx.arc(ox + sw / 2, oy + sh / 2, Math.min(sw, sh) / 2 + pad, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.strokeRect(ox - pad, oy - pad, sw + pad * 2, sh + pad * 2);
+      }
       ctx.restore();
     }
   }

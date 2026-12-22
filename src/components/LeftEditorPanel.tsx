@@ -1,13 +1,17 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpDown,
+  Circle,
   ImagePlus,
   Palette,
+  Plus,
   RotateCcw,
   Sparkles,
+  Square,
   Trash2,
   Type,
   Upload,
+  X,
 } from 'lucide-react';
 import {
   BORDER_SIZE_OPTIONS,
@@ -17,6 +21,7 @@ import {
   SIDE_PATTERN_OPTIONS,
   STRIP_SIZE_PRESETS,
   THEME_PRESETS,
+  formatMmValue,
 } from '../constants/presets';
 import type {
   BgImageFit,
@@ -24,9 +29,12 @@ import type {
   BorderSizeValue,
   EditorTab,
   OrnamentSizeValue,
+  PhotoCount,
   SidePattern,
   StripColors,
   StripDesign,
+  StripShape,
+  StripSizePreset,
 } from '../types/strip';
 
 interface LeftEditorPanelProps {
@@ -46,7 +54,10 @@ interface LeftEditorPanelProps {
   onUploadThemeImage: (file: File) => void;
   onUpdateThemeImage: (patch: Partial<Pick<StripDesign, 'bgImageFit' | 'bgImageOpacity' | 'bgImageTarget'>>) => void;
   onClearThemeImage: () => void;
-  onSizeChange: (widthMm: number, heightMm: number) => void;
+  onSizeChange: (widthMm: number, heightMm: number, shape?: StripShape, photoCount?: PhotoCount) => void;
+  customSizePresets: StripSizePreset[];
+  onAddSizePreset: (preset: Omit<StripSizePreset, 'id' | 'isCustom'>) => void;
+  onDeleteSizePreset: (id: string) => void;
   onOrnamentChange: (ornament: string) => void;
   onOrnamentSizeChange: (size: OrnamentSizeValue) => void;
   onUploadSticker: (file: File) => void;
@@ -81,6 +92,9 @@ export const LeftEditorPanel: React.FC<LeftEditorPanelProps> = ({
   onUpdateThemeImage,
   onClearThemeImage,
   onSizeChange,
+  customSizePresets,
+  onAddSizePreset,
+  onDeleteSizePreset,
   onOrnamentChange,
   onOrnamentSizeChange,
   onUploadSticker,
@@ -93,6 +107,66 @@ export const LeftEditorPanel: React.FC<LeftEditorPanelProps> = ({
   const slotInputRefs = useRef<Array<HTMLInputElement | null>>([null, null, null]);
   const stickerInputRef = useRef<HTMLInputElement | null>(null);
   const themeImageInputRef = useRef<HTMLInputElement | null>(null);
+  const [newPresetName, setNewPresetName] = useState('');
+
+  const currentShape: StripShape = design.shape ?? 'rect';
+  const currentPhotoCount: PhotoCount = design.photoCount ?? 3;
+  const allSizePresets = [...STRIP_SIZE_PRESETS, ...customSizePresets];
+
+  const [widthDraft, setWidthDraft] = useState(String(design.widthMm));
+  const [heightDraft, setHeightDraft] = useState(String(design.heightMm));
+  const editingFieldRef = useRef<'width' | 'height' | 'diameter' | null>(null);
+
+  useEffect(() => {
+    if (editingFieldRef.current !== 'width' && editingFieldRef.current !== 'diameter') {
+      setWidthDraft(String(design.widthMm));
+    }
+  }, [design.widthMm]);
+
+  useEffect(() => {
+    if (editingFieldRef.current !== 'height') {
+      setHeightDraft(String(design.heightMm));
+    }
+  }, [design.heightMm]);
+
+  const parseDecimalMm = (raw: string): number | null => {
+    const cleaned = raw.trim().replace(',', '.');
+    if (!cleaned || cleaned === '.') return null;
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? num : null;
+  };
+
+  const commitDimension = (field: 'width' | 'height' | 'diameter', rawValue: string) => {
+    editingFieldRef.current = null;
+    const parsed = parseDecimalMm(rawValue);
+    if (field === 'diameter') {
+      if (parsed === null) {
+        setWidthDraft(String(design.widthMm));
+        return;
+      }
+      const clamped = Math.max(10, Math.min(200, Number(parsed.toFixed(2))));
+      setWidthDraft(String(clamped));
+      onSizeChange(clamped, clamped, 'circle', currentPhotoCount);
+      return;
+    }
+    if (field === 'width') {
+      if (parsed === null) {
+        setWidthDraft(String(design.widthMm));
+        return;
+      }
+      const clamped = Math.max(10, Math.min(200, Number(parsed.toFixed(2))));
+      setWidthDraft(String(clamped));
+      onSizeChange(clamped, design.heightMm, 'rect', currentPhotoCount);
+      return;
+    }
+    if (parsed === null) {
+      setHeightDraft(String(design.heightMm));
+      return;
+    }
+    const clamped = Math.max(10, Math.min(300, Number(parsed.toFixed(2))));
+    setHeightDraft(String(clamped));
+    onSizeChange(design.widthMm, clamped, 'rect', currentPhotoCount);
+  };
 
   const colorFields: Array<{ key: Exclude<keyof StripColors, 'borderSize'>; label: string }> = [
     { key: 'border', label: 'Warna Pinggiran' },
@@ -181,7 +255,7 @@ export const LeftEditorPanel: React.FC<LeftEditorPanelProps> = ({
             <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Slot Foto (1 – 3)
+                  {currentPhotoCount === 1 ? 'Slot Foto (1 Foto)' : 'Slot Foto (1 – 3)'}
                 </h3>
                 {hasAnyPhoto && (
                   <button
@@ -196,7 +270,7 @@ export const LeftEditorPanel: React.FC<LeftEditorPanelProps> = ({
               </div>
 
               <div className="space-y-2">
-                {design.photos.map((slot, index) => {
+                {design.photos.slice(0, currentPhotoCount).map((slot, index) => {
                   const isSelected = selectedPhotoIndex === index;
                   return (
                     <div
@@ -272,83 +346,295 @@ export const LeftEditorPanel: React.FC<LeftEditorPanelProps> = ({
                 })}
               </div>
 
-              {/* Swap shortcuts */}
-              <div className="mt-3 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onSwapPhotos(0, 1)}
-                  className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  <ArrowUpDown className="h-3 w-3" />
-                  Tukar 1 &amp; 2
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSwapPhotos(1, 2)}
-                  className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  <ArrowUpDown className="h-3 w-3" />
-                  Tukar 2 &amp; 3
-                </button>
-              </div>
+              {/* Swap shortcuts (only when 3 photos active) */}
+              {currentPhotoCount === 3 && (
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onSwapPhotos(0, 1)}
+                    className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    <ArrowUpDown className="h-3 w-3" />
+                    Tukar 1 &amp; 2
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSwapPhotos(1, 2)}
+                    className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    <ArrowUpDown className="h-3 w-3" />
+                    Tukar 2 &amp; 3
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Strip Dimensions */}
+            {/* Strip Dimensions & Presets */}
             <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
-              <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Ukuran Strip (mm)
-              </h3>
-              <div className="mt-2 grid grid-cols-3 gap-1.5">
-                {STRIP_SIZE_PRESETS.map((preset) => {
-                  const active = design.widthMm === preset.widthMm && design.heightMm === preset.heightMm;
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Ukuran Strip (mm)
+                </h3>
+                <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                  {currentShape === 'circle'
+                    ? `Ø ${formatMmValue(design.widthMm)} mm`
+                    : `${formatMmValue(design.widthMm)}×${formatMmValue(design.heightMm)} mm`}
+                </span>
+              </div>
+
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                {allSizePresets.map((preset) => {
+                  const active =
+                    Math.abs(design.widthMm - preset.widthMm) < 0.05 &&
+                    Math.abs(design.heightMm - preset.heightMm) < 0.05 &&
+                    currentShape === preset.shape &&
+                    currentPhotoCount === preset.photoCount;
                   return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => onSizeChange(preset.widthMm, preset.heightMm)}
-                      className={`rounded-lg border px-2 py-2 text-center transition-colors ${
-                        active
-                          ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-300'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                      }`}
-                    >
-                      <div className="text-[11px] font-semibold leading-tight">{preset.label}</div>
-                      <div className="mt-0.5 font-mono text-[10px] tabular-nums opacity-75">
-                        {preset.widthMm}×{preset.heightMm}
-                      </div>
-                    </button>
+                    <div key={preset.id} className="relative group">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSizeChange(
+                            preset.widthMm,
+                            preset.heightMm,
+                            preset.shape,
+                            preset.photoCount
+                          )
+                        }
+                        className={`w-full rounded-lg border px-2 py-2 text-left transition-colors ${
+                          active
+                            ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-300'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                        }`}
+                      >
+                        <div className="truncate pr-3 text-[11px] font-semibold leading-tight">
+                          {preset.label}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1 font-mono text-[10px] tabular-nums opacity-75">
+                          <span>
+                            {preset.shape === 'circle'
+                              ? `Ø ${formatMmValue(preset.widthMm)}`
+                              : `${formatMmValue(preset.widthMm)}×${formatMmValue(preset.heightMm)}`}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{preset.photoCount} foto</span>
+                        </div>
+                      </button>
+                      {preset.isCustom && (
+                        <button
+                          type="button"
+                          title={`Hapus preset ${preset.label}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteSizePreset(preset.id);
+                          }}
+                          className="absolute top-1 right-1 rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
-              <div className="mt-2.5 grid grid-cols-2 gap-2">
-                <label className="block">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Lebar (mm)</span>
-                  <input
-                    type="number"
-                    min={15}
-                    max={120}
-                    value={design.widthMm}
-                    onChange={(e) => {
-                      const val = Math.max(15, Math.min(120, Number(e.target.value) || 23));
-                      onSizeChange(val, design.heightMm);
+
+              {/* Ukuran Custom */}
+              <div className="mt-4 space-y-2.5 border-t border-slate-200 pt-3 dark:border-slate-800">
+                <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Ukuran Custom
+                </h4>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onSizeChange(design.widthMm, design.heightMm, 'rect', currentPhotoCount)}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                      currentShape === 'rect'
+                        ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-300'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                    }`}
+                  >
+                    <Square className="h-3 w-3" />
+                    Persegi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const d = Math.max(15, Math.min(120, design.widthMm));
+                      onSizeChange(d, d, 'circle', 1);
                     }}
-                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Tinggi (mm)</span>
+                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                      currentShape === 'circle'
+                        ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-300'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                    }`}
+                  >
+                    <Circle className="h-3 w-3" />
+                    Bulat
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  {([1, 3] as PhotoCount[]).map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      onClick={() =>
+                        onSizeChange(design.widthMm, design.heightMm, currentShape, count)
+                      }
+                      className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                        currentPhotoCount === count
+                          ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-300'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                      }`}
+                    >
+                      Isi {count} Foto
+                    </button>
+                  ))}
+                </div>
+
+                {currentShape === 'circle' ? (
+                  <label className="block">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Diameter Bulat (mm)
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="Contoh: 36 atau 40,5"
+                      value={widthDraft}
+                      onFocus={() => {
+                        editingFieldRef.current = 'diameter';
+                      }}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (!/^\d*[.,]?\d{0,2}$/.test(raw)) return;
+                        setWidthDraft(raw);
+                        const parsed = parseDecimalMm(raw);
+                        if (parsed !== null && parsed >= 10 && parsed <= 200) {
+                          const val = Number(parsed.toFixed(2));
+                          onSizeChange(val, val, 'circle', currentPhotoCount);
+                        }
+                      }}
+                      onBlur={() => commitDimension('diameter', widthDraft)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </label>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Lebar (mm)
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="26,9"
+                        value={widthDraft}
+                        onFocus={() => {
+                          editingFieldRef.current = 'width';
+                        }}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (!/^\d*[.,]?\d{0,2}$/.test(raw)) return;
+                          setWidthDraft(raw);
+                          const parsed = parseDecimalMm(raw);
+                          if (parsed !== null && parsed >= 10 && parsed <= 200) {
+                            const val = Number(parsed.toFixed(2));
+                            onSizeChange(val, design.heightMm, 'rect', currentPhotoCount);
+                          }
+                        }}
+                        onBlur={() => commitDimension('width', widthDraft)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Tinggi (mm)
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="43,9"
+                        value={heightDraft}
+                        onFocus={() => {
+                          editingFieldRef.current = 'height';
+                        }}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (!/^\d*[.,]?\d{0,2}$/.test(raw)) return;
+                          setHeightDraft(raw);
+                          const parsed = parseDecimalMm(raw);
+                          if (parsed !== null && parsed >= 10 && parsed <= 300) {
+                            const val = Number(parsed.toFixed(2));
+                            onSizeChange(design.widthMm, val, 'rect', currentPhotoCount);
+                          }
+                        }}
+                        onBlur={() => commitDimension('height', heightDraft)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                  </div>
+                )}
+                <p className="text-[10px] text-slate-400 dark:text-slate-500">
+                  Bisa dikosongkan &amp; pakai titik atau koma (10 – 200 mm).
+                </p>
+              </div>
+
+              {/* Add Preset */}
+              <div className="mt-3 space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+                <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Add Preset
+                </h4>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const defaultLabel =
+                      currentShape === 'circle'
+                        ? `Bulat ${formatMmValue(design.widthMm)} mm`
+                        : `${formatMmValue(design.widthMm)}×${formatMmValue(design.heightMm)}`;
+                    onAddSizePreset({
+                      label: newPresetName.trim() || defaultLabel,
+                      widthMm: design.widthMm,
+                      heightMm: currentShape === 'circle' ? design.widthMm : design.heightMm,
+                      shape: currentShape,
+                      photoCount: currentPhotoCount,
+                    });
+                    setNewPresetName('');
+                  }}
+                  className="flex items-center gap-1.5"
+                >
                   <input
-                    type="number"
-                    min={30}
-                    max={250}
-                    value={design.heightMm}
-                    onChange={(e) => {
-                      const val = Math.max(30, Math.min(250, Number(e.target.value) || 53));
-                      onSizeChange(design.widthMm, val);
-                    }}
-                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    type="text"
+                    maxLength={24}
+                    value={newPresetName}
+                    onChange={(e) => setNewPresetName(e.target.value)}
+                    placeholder="Nama preset baru..."
+                    className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   />
-                </label>
+                  <button
+                    type="submit"
+                    className="flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 whitespace-nowrap"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Tambah
+                  </button>
+                </form>
               </div>
             </div>
           </div>

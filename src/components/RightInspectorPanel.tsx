@@ -9,7 +9,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { PHOTO_FILTER_OPTIONS } from '../constants/presets';
+import { PHOTO_FILTER_OPTIONS, formatStripDimension } from '../constants/presets';
 import type { PhotoSlot, StickerItem, StripDesign } from '../types/strip';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -356,13 +356,13 @@ export const RightInspectorPanel: React.FC<RightInspectorPanelProps> = ({
               <div className="flex justify-between">
                 <span className="text-slate-500 dark:text-slate-400">Ukuran Cetak</span>
                 <span className="font-mono font-medium tabular-nums text-slate-800 dark:text-slate-100">
-                  {design.widthMm} × {design.heightMm} mm
+                  {formatStripDimension(design.widthMm, design.heightMm, design.shape ?? 'rect')}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500 dark:text-slate-400">Foto Terpasang</span>
                 <span className="font-mono font-medium tabular-nums text-slate-800 dark:text-slate-100">
-                  {design.photos.filter((p) => p.src).length} / 3
+                  {design.photos.slice(0, design.photoCount ?? 3).filter((p) => p.src).length} / {design.photoCount ?? 3}
                 </span>
               </div>
               <div className="flex justify-between">

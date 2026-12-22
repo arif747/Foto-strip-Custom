@@ -197,6 +197,7 @@ export const PrintLayoutView: React.FC<PrintLayoutViewProps> = ({
                   top: `${topPx}px`,
                   padding: settings.showCutMarks && settings.paper !== 'single' ? `${1.2 * pxPerMm}px` : 0,
                   margin: settings.showCutMarks && settings.paper !== 'single' ? `-${1.2 * pxPerMm}px` : 0,
+                  borderRadius: (design.shape ?? 'rect') === 'circle' ? '50%' : undefined,
                   border:
                     settings.showCutMarks && settings.paper !== 'single'
                       ? '1px dashed rgba(100, 116, 139, 0.55)'

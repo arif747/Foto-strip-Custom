@@ -8,6 +8,10 @@ export type PhotoFilter =
 
 export type SidePattern = 'checker' | 'sprocket' | 'solid' | 'stripes';
 
+export type StripShape = 'rect' | 'circle';
+
+export type PhotoCount = 1 | 3;
+
 export type BgImageFit = 'cover' | 'contain' | 'repeat';
 
 export type BgImageTarget = 'full' | 'sides' | 'center';
@@ -65,6 +69,8 @@ export interface StripDesign {
   name: string;
   widthMm: number;
   heightMm: number;
+  shape?: StripShape;
+  photoCount?: PhotoCount;
   themeId: string;
   sidePattern: SidePattern;
   colors: StripColors;
@@ -79,6 +85,16 @@ export interface StripDesign {
   bgImageFit?: BgImageFit;
   bgImageOpacity?: number;
   bgImageTarget?: BgImageTarget;
+}
+
+export interface StripSizePreset {
+  id: string;
+  label: string;
+  widthMm: number;
+  heightMm: number;
+  shape: StripShape;
+  photoCount: PhotoCount;
+  isCustom?: boolean;
 }
 
 export interface SavedProject {

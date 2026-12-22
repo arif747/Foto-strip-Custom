@@ -22,14 +22,17 @@ import {
   STORAGE_CURRENT_KEY,
   STORAGE_DARKMODE_KEY,
   STORAGE_PROJECTS_KEY,
+  STORAGE_SIZE_PRESETS_KEY,
   THEME_PRESETS,
   createDefaultDesign,
+  formatStripDimension,
 } from './constants/presets';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import type {
   AppView,
   EditorTab,
   OrnamentSizeValue,
+  PhotoCount,
   PhotoSlot,
   PrintSettings,
   SavedProject,
@@ -37,6 +40,8 @@ import type {
   StickerItem,
   StripColors,
   StripDesign,
+  StripShape,
+  StripSizePreset,
   ToastMessage,
 } from './types/strip';
 import {
@@ -88,6 +93,17 @@ function loadSavedProjects(): SavedProject[] {
   }
 }
 
+function loadCustomSizePresets(): StripSizePreset[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_SIZE_PRESETS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function cloneDesign(d: StripDesign): StripDesign {
   return JSON.parse(JSON.stringify(d)) as StripDesign;
 }
@@ -99,6 +115,7 @@ export default function App() {
   const [historyPast, setHistoryPast] = useState<StripDesign[]>([]);
   const [historyFuture, setHistoryFuture] = useState<StripDesign[]>([]);
   const [projects, setProjects] = useState<SavedProject[]>(loadSavedProjects);
+  const [customSizePresets, setCustomSizePresets] = useState<StripSizePreset[]>(loadCustomSizePresets);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
   const [view, setView] = useState<AppView>('editor');
@@ -791,9 +808,46 @@ export default function App() {
               commitDesign((prev) => ({ ...prev, ...patch }), false)
             }
             onClearThemeImage={handleClearThemeImage}
-            onSizeChange={(widthMm, heightMm) => {
-              commitDesign((prev) => ({ ...prev, widthMm, heightMm }));
-              fitZoom(widthMm, heightMm);
+            onSizeChange={(widthMm, heightMm, shape, photoCount) => {
+              const nextShape: StripShape = shape ?? design.shape ?? 'rect';
+              const nextCount: PhotoCount = photoCount ?? design.photoCount ?? 3;
+              commitDesign((prev) => ({
+                ...prev,
+                widthMm,
+                heightMm: nextShape === 'circle' ? widthMm : heightMm,
+                shape: nextShape,
+                photoCount: nextCount,
+              }));
+              if (nextCount === 1 && selectedPhotoIndex !== null && selectedPhotoIndex > 0) {
+                setSelectedPhotoIndex(0);
+              }
+              fitZoom(widthMm, nextShape === 'circle' ? widthMm : heightMm);
+            }}
+            customSizePresets={customSizePresets}
+            onAddSizePreset={(presetInput) => {
+              const newPreset: StripSizePreset = {
+                ...presetInput,
+                id: `size_${Date.now()}`,
+                isCustom: true,
+              };
+              const next = [...customSizePresets, newPreset];
+              setCustomSizePresets(next);
+              try {
+                localStorage.setItem(STORAGE_SIZE_PRESETS_KEY, JSON.stringify(next));
+              } catch {
+                // ignore quota errors
+              }
+              showToast(`Preset "${newPreset.label}" ditambahkan.`, 'success');
+            }}
+            onDeleteSizePreset={(id) => {
+              const next = customSizePresets.filter((p) => p.id !== id);
+              setCustomSizePresets(next);
+              try {
+                localStorage.setItem(STORAGE_SIZE_PRESETS_KEY, JSON.stringify(next));
+              } catch {
+                // ignore quota errors
+              }
+              showToast('Preset ukuran dihapus.');
             }}
             onOrnamentChange={(ornament) => commitDesign((prev) => ({ ...prev, ornament }))}
             onOrnamentSizeChange={(ornamentSize: OrnamentSizeValue) =>
@@ -852,7 +906,7 @@ export default function App() {
                 </button>
                 <div className="mx-2 h-4 w-px bg-slate-200 dark:bg-slate-700" />
                 <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                  {design.widthMm} × {design.heightMm} mm
+                  {formatStripDimension(design.widthMm, design.heightMm, design.shape ?? 'rect')}
                 </span>
               </div>
 
@@ -921,7 +975,11 @@ export default function App() {
                 setSelectedStickerId(null);
               }}
             >
-              <div className="shadow-2xl ring-1 ring-slate-900/10 dark:ring-white/10">
+              <div
+                className={`shadow-2xl ring-1 ring-slate-900/10 dark:ring-white/10 ${
+                  (design.shape ?? 'rect') === 'circle' ? 'rounded-full' : ''
+                }`}
+              >
                 <PhotoStripView
                   design={design}
                   widthPx={canvasStripWidthPx}
@@ -1094,6 +1152,7 @@ export default function App() {
                   printSettings.showCutMarks && printSettings.paper !== 'single' ? '1.2mm' : 0,
                 margin:
                   printSettings.showCutMarks && printSettings.paper !== 'single' ? '-1.2mm' : 0,
+                borderRadius: (design.shape ?? 'rect') === 'circle' ? '50%' : undefined,
                 border:
                   printSettings.showCutMarks && printSettings.paper !== 'single'
                     ? '0.2mm dashed rgba(100, 116, 139, 0.6)'

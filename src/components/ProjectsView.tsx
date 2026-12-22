@@ -8,6 +8,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { formatStripDimension } from '../constants/presets';
 import type { SavedProject, StripDesign } from '../types/strip';
 import { formatIndonesianDate } from '../utils/image';
 import { PhotoStripView } from './PhotoStripView';
@@ -133,7 +134,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                 className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#161D27]"
               >
                 <div className="studio-grid flex h-56 items-center justify-center border-b border-slate-200 p-4 dark:border-slate-800">
-                  <div className="shadow-md">
+                  <div className={`shadow-md ${(project.design.shape ?? 'rect') === 'circle' ? 'rounded-full' : ''}`}>
                     <PhotoStripView design={project.design} widthPx={78} />
                   </div>
                 </div>
@@ -143,7 +144,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                   </div>
                   <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                     <span className="font-mono tabular-nums">
-                      {project.design.widthMm}×{project.design.heightMm} mm
+                      {formatStripDimension(project.design.widthMm, project.design.heightMm, project.design.shape ?? 'rect')}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{formatIndonesianDate(project.updatedAt)}</span>
