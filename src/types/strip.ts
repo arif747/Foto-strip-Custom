@@ -119,12 +119,15 @@ export interface ThemePreset {
   ornament: string;
 }
 
+export type PrintSlotMode = 'same' | 'custom';
+
 export interface PrintSettings {
   paper: PrintPaperMode;
   copies: number;
   gapMm: number;
   showCutMarks: boolean;
   orientation: 'portrait' | 'landscape';
+  slotMode?: PrintSlotMode;
 }
 
 export interface ToastMessage {

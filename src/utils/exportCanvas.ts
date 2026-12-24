@@ -548,7 +548,8 @@ export function computePrintGrid(design: StripDesign, settings: PrintSettings) {
 export async function exportPrintSheetPng(
   design: StripDesign,
   settings: PrintSettings,
-  dpi = 300
+  dpi = 300,
+  slotDesigns?: Array<StripDesign | undefined>
 ): Promise<string> {
   const grid = computePrintGrid(design, settings);
   const pxPerMm = dpi / 25.4;
@@ -561,12 +562,23 @@ export async function exportPrintSheetPng(
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  const isCustomMode = settings.slotMode === 'custom' && settings.paper !== 'single';
+
   for (let i = 0; i < grid.actualCopies; i++) {
     const col = i % grid.cols;
     const row = Math.floor(i / grid.cols);
     const ox = (grid.marginX + col * (design.widthMm + grid.gap)) * pxPerMm;
     const oy = (grid.marginY + row * (design.heightMm + grid.gap)) * pxPerMm;
-    await renderStripToCanvas(ctx, design, ox, oy, pxPerMm);
+    const rawSlot = isCustomMode ? slotDesigns?.[i] : undefined;
+    const slotDesign: StripDesign = rawSlot
+      ? {
+          ...rawSlot,
+          widthMm: design.widthMm,
+          heightMm: design.heightMm,
+          shape: design.shape,
+        }
+      : design;
+    await renderStripToCanvas(ctx, slotDesign, ox, oy, pxPerMm);
 
     if (settings.showCutMarks && settings.paper !== 'single') {
       ctx.save();

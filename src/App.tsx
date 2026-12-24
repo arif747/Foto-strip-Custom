@@ -139,7 +139,9 @@ export default function App() {
     gapMm: 3,
     showCutMarks: true,
     orientation: 'portrait',
+    slotMode: 'same',
   });
+  const [printSlotOverrides, setPrintSlotOverrides] = useState<Record<number, StripDesign>>({});
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [confirmState, setConfirmState] = useState<{
@@ -280,7 +282,12 @@ export default function App() {
   const handleExportSheetPng = useCallback(async () => {
     setIsExporting(true);
     try {
-      const dataUrl = await exportPrintSheetPng(design, printSettings, 300);
+      const grid = computePrintGrid(design, printSettings);
+      const slotDesigns =
+        printSettings.slotMode === 'custom' && printSettings.paper !== 'single'
+          ? Array.from({ length: grid.actualCopies }, (_, i) => printSlotOverrides[i])
+          : undefined;
+      const dataUrl = await exportPrintSheetPng(design, printSettings, 300, slotDesigns);
       downloadDataUrl(
         dataUrl,
         `${sanitizeFilename(design.name)}-lembar-${printSettings.paper}.png`
@@ -291,7 +298,145 @@ export default function App() {
     } finally {
       setIsExporting(false);
     }
-  }, [design, printSettings, showToast]);
+  }, [design, printSettings, printSlotOverrides, showToast]);
+
+  // Per-slot print overrides handlers (Beda Tiap Strip on 4R / A4)
+  const handleUploadPrintSlotPhotos = useCallback(
+    async (slotIndex: number, files: FileList) => {
+      const perSlot = design.photoCount ?? 3;
+      const picked = Array.from(files)
+        .filter((f) => f.type.startsWith('image/'))
+        .slice(0, perSlot);
+      if (picked.length === 0) {
+        showToast('Pilih file gambar (JPG, PNG, WebP).', 'error');
+        return;
+      }
+      try {
+        const results = await Promise.all(picked.map((f) => readImageFileOptimized(f)));
+        setPrintSlotOverrides((prev) => {
+          const base = prev[slotIndex] ? cloneDesign(prev[slotIndex]) : cloneDesign(design);
+          const nextPhotos = [...base.photos] as [PhotoSlot, PhotoSlot, PhotoSlot];
+          results.forEach((src, i) => {
+            nextPhotos[i] = {
+              ...nextPhotos[i],
+              src,
+              zoom: 1,
+              offsetX: 0,
+              offsetY: 0,
+              rotation: 0,
+            };
+          });
+          return {
+            ...prev,
+            [slotIndex]: { ...base, photos: nextPhotos },
+          };
+        });
+        showToast(`Foto Strip #${slotIndex + 1} berhasil diperbarui.`, 'success');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal memuat foto.', 'error');
+      }
+    },
+    [design, showToast]
+  );
+
+  const handleBatchUploadPrintPhotos = useCallback(
+    async (files: FileList, totalSlots: number) => {
+      const perSlot = design.photoCount ?? 3;
+      const maxFiles = Math.max(1, totalSlots) * perSlot;
+      const picked = Array.from(files)
+        .filter((f) => f.type.startsWith('image/'))
+        .slice(0, maxFiles);
+      if (picked.length === 0) {
+        showToast('Pilih file gambar (JPG, PNG, WebP).', 'error');
+        return;
+      }
+      try {
+        const results = await Promise.all(picked.map((f) => readImageFileOptimized(f)));
+        let filledSlots = 0;
+        setPrintSlotOverrides((prev) => {
+          const next = { ...prev };
+          for (let s = 0; s < totalSlots; s++) {
+            const chunk = results.slice(s * perSlot, (s + 1) * perSlot);
+            if (chunk.length === 0) break;
+            const base = cloneDesign(design);
+            const nextPhotos = [...base.photos] as [PhotoSlot, PhotoSlot, PhotoSlot];
+            chunk.forEach((src, i) => {
+              nextPhotos[i] = {
+                ...nextPhotos[i],
+                src,
+                zoom: 1,
+                offsetX: 0,
+                offsetY: 0,
+                rotation: 0,
+              };
+            });
+            next[s] = { ...base, photos: nextPhotos };
+            filledSlots++;
+          }
+          return next;
+        });
+        showToast(`${results.length} foto dimuat ke ${filledSlots} strip.`, 'success');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal memuat foto.', 'error');
+      }
+    },
+    [design, showToast]
+  );
+
+  const handleAssignPrintSlotProject = useCallback(
+    (slotIndex: number, projectId: string) => {
+      if (projectId === '__current__') {
+        setPrintSlotOverrides((prev) => {
+          const next = { ...prev };
+          delete next[slotIndex];
+          return next;
+        });
+        return;
+      }
+      if (projectId === '__custom__') return;
+      const proj = projects.find((p) => p.id === projectId);
+      if (!proj) return;
+      setPrintSlotOverrides((prev) => ({
+        ...prev,
+        [slotIndex]: proj.design,
+      }));
+      showToast(`Strip #${slotIndex + 1} diisi proyek "${proj.name}".`, 'success');
+    },
+    [projects, showToast]
+  );
+
+  const handleAutoFillPrintSlotsFromProjects = useCallback(
+    (totalSlots: number) => {
+      const pool = [design, ...projects.map((p) => p.design)];
+      const next: Record<number, StripDesign> = {};
+      for (let i = 0; i < totalSlots; i++) {
+        const picked = pool[i % pool.length];
+        if (picked !== design) {
+          next[i] = picked;
+        }
+      }
+      setPrintSlotOverrides(next);
+      showToast(`${totalSlots} slot diisi bergantian dari desain aktif & proyek tersimpan.`, 'success');
+    },
+    [design, projects, showToast]
+  );
+
+  const handleResetPrintSlot = useCallback(
+    (slotIndex: number) => {
+      setPrintSlotOverrides((prev) => {
+        const next = { ...prev };
+        delete next[slotIndex];
+        return next;
+      });
+      showToast(`Strip #${slotIndex + 1} dikembalikan ke desain aktif.`);
+    },
+    [showToast]
+  );
+
+  const handleResetAllPrintSlots = useCallback(() => {
+    setPrintSlotOverrides({});
+    showToast('Semua strip dikembalikan ke desain aktif.');
+  }, [showToast]);
 
   // Print handler
   const handlePrint = useCallback(() => {
@@ -1059,9 +1204,17 @@ export default function App() {
       {view === 'print' && (
         <PrintLayoutView
           design={design}
+          projects={projects}
           settings={printSettings}
+          slotOverrides={printSlotOverrides}
           isExporting={isExporting}
           onChange={(patch) => setPrintSettings((prev) => ({ ...prev, ...patch }))}
+          onUploadSlotPhotos={handleUploadPrintSlotPhotos}
+          onBatchUploadPhotos={handleBatchUploadPrintPhotos}
+          onAssignSlotProject={handleAssignPrintSlotProject}
+          onAutoFillFromProjects={handleAutoFillPrintSlotsFromProjects}
+          onResetSlot={handleResetPrintSlot}
+          onResetAllSlots={handleResetAllPrintSlots}
           onPrint={handlePrint}
           onExportSheet={handleExportSheetPng}
         />
@@ -1140,6 +1293,17 @@ export default function App() {
           const row = Math.floor(i / printGrid.cols);
           const leftMm = printGrid.marginX + col * (design.widthMm + printGrid.gap);
           const topMm = printGrid.marginY + row * (design.heightMm + printGrid.gap);
+          const isCustomSlot =
+            printSettings.slotMode === 'custom' && printSettings.paper !== 'single';
+          const rawOverride = isCustomSlot ? printSlotOverrides[i] : undefined;
+          const effectiveDesign: StripDesign = rawOverride
+            ? {
+                ...rawOverride,
+                widthMm: design.widthMm,
+                heightMm: design.heightMm,
+                shape: design.shape,
+              }
+            : design;
           return (
             <div
               key={i}
@@ -1160,7 +1324,7 @@ export default function App() {
               }}
             >
               <PhotoStripView
-                design={design}
+                design={effectiveDesign}
                 widthPx={design.widthMm * CSS_PX_PER_MM}
                 showEmptyHint={false}
               />
