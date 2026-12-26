@@ -20,7 +20,7 @@ export type BorderSizeValue = '0.2mm' | '0.4mm' | '0.7mm' | '1mm';
 
 export type OrnamentSizeValue = '6px' | '9px' | '13px' | '17px';
 
-export type AppView = 'editor' | 'print' | 'projects';
+export type AppView = 'editor' | 'mug' | 'print' | 'projects';
 
 export type EditorTab = 'photos' | 'theme' | 'colors' | 'ornaments';
 

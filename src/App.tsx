@@ -14,10 +14,15 @@ import {
 } from 'lucide-react';
 import { ConfirmModal } from './components/ConfirmModal';
 import { LeftEditorPanel } from './components/LeftEditorPanel';
+import { MugStudioView } from './components/MugStudioView';
 import { PhotoStripView } from './components/PhotoStripView';
 import { PrintLayoutView } from './components/PrintLayoutView';
 import { ProjectsView } from './components/ProjectsView';
 import { RightInspectorPanel } from './components/RightInspectorPanel';
+import {
+  STORAGE_MUG_KEY,
+  createDefaultMugDesign,
+} from './constants/mugPresets';
 import {
   STORAGE_CURRENT_KEY,
   STORAGE_DARKMODE_KEY,
@@ -44,6 +49,7 @@ import type {
   StripSizePreset,
   ToastMessage,
 } from './types/strip';
+import type { MugDesign } from './types/mug';
 import {
   computePrintGrid,
   exportPrintSheetPng,
@@ -54,6 +60,7 @@ import {
   readImageFileOptimized,
   sanitizeFilename,
 } from './utils/image';
+import { exportMugWrapPng } from './utils/mugCanvas';
 
 const CSS_PX_PER_MM = 96 / 25.4;
 
@@ -104,6 +111,29 @@ function loadCustomSizePresets(): StripSizePreset[] {
   }
 }
 
+function loadInitialMug(): MugDesign {
+  try {
+    const raw = localStorage.getItem(STORAGE_MUG_KEY);
+    if (!raw) return createDefaultMugDesign();
+    const parsed = JSON.parse(raw) as Partial<MugDesign>;
+    const base = createDefaultMugDesign();
+    return {
+      ...base,
+      ...parsed,
+      photos:
+        Array.isArray(parsed.photos) && parsed.photos.length === 3
+          ? ([
+              { ...base.photos[0], ...parsed.photos[0], id: 0 },
+              { ...base.photos[1], ...parsed.photos[1], id: 1 },
+              { ...base.photos[2], ...parsed.photos[2], id: 2 },
+            ] as [PhotoSlot, PhotoSlot, PhotoSlot])
+          : base.photos,
+    };
+  } catch {
+    return createDefaultMugDesign();
+  }
+}
+
 function cloneDesign(d: StripDesign): StripDesign {
   return JSON.parse(JSON.stringify(d)) as StripDesign;
 }
@@ -142,6 +172,8 @@ export default function App() {
     slotMode: 'same',
   });
   const [printSlotOverrides, setPrintSlotOverrides] = useState<Record<number, StripDesign>>({});
+  const [mug, setMug] = useState<MugDesign>(loadInitialMug);
+  const [mugPrintDataUrl, setMugPrintDataUrl] = useState<string>('');
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [confirmState, setConfirmState] = useState<{
@@ -438,12 +470,148 @@ export default function App() {
     showToast('Semua strip dikembalikan ke desain aktif.');
   }, [showToast]);
 
+  // Persist current mug draft automatically
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_MUG_KEY, JSON.stringify(mug));
+    } catch {
+      // ignore quota warnings during auto-draft
+    }
+  }, [mug]);
+
+  // Custom Mug handlers
+  const handleUploadMugPhoto = useCallback(
+    async (slotIndex: number, file: File) => {
+      try {
+        const src = await readImageFileOptimized(file, 1600, 0.9);
+        setMug((prev) => {
+          const nextPhotos = [...prev.photos] as [PhotoSlot, PhotoSlot, PhotoSlot];
+          nextPhotos[slotIndex] = {
+            ...nextPhotos[slotIndex],
+            src,
+            zoom: 1,
+            offsetX: 0,
+            offsetY: 0,
+            rotation: 0,
+          };
+          return { ...prev, photos: nextPhotos };
+        });
+        showToast(`Foto mug #${slotIndex + 1} berhasil dimasukkan.`, 'success');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal memuat foto mug.', 'error');
+      }
+    },
+    [showToast]
+  );
+
+  const handleUploadMultipleMugPhotos = useCallback(
+    async (files: FileList) => {
+      const maxSlots = mug.layout === 'full' ? 1 : mug.layout === 'dual' ? 2 : 3;
+      const picked = Array.from(files)
+        .filter((f) => f.type.startsWith('image/'))
+        .slice(0, maxSlots);
+      if (picked.length === 0) {
+        showToast('Pilih file gambar (JPG, PNG, WebP).', 'error');
+        return;
+      }
+      try {
+        const results = await Promise.all(picked.map((f) => readImageFileOptimized(f, 1600, 0.9)));
+        setMug((prev) => {
+          const nextPhotos = [...prev.photos] as [PhotoSlot, PhotoSlot, PhotoSlot];
+          results.forEach((src, i) => {
+            nextPhotos[i] = {
+              ...nextPhotos[i],
+              src,
+              zoom: 1,
+              offsetX: 0,
+              offsetY: 0,
+              rotation: 0,
+            };
+          });
+          return { ...prev, photos: nextPhotos };
+        });
+        showToast(`${results.length} foto mug berhasil dimuat.`, 'success');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal memuat foto mug.', 'error');
+      }
+    },
+    [mug.layout, showToast]
+  );
+
+  const handleUploadMugBgImage = useCallback(
+    async (file: File) => {
+      try {
+        const src = await readImageFileOptimized(file, 1600, 0.88);
+        setMug((prev) => ({ ...prev, bgImage: src }));
+        showToast('Gambar latar mug berhasil diterapkan.', 'success');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal memuat gambar latar.', 'error');
+      }
+    },
+    [showToast]
+  );
+
+  const handleExportMugPng = useCallback(async () => {
+    setIsExporting(true);
+    try {
+      const dataUrl = await exportMugWrapPng(
+        mug,
+        300,
+        mug.layout === 'strip' ? design : undefined,
+        mug.mirrorForSublimation
+      );
+      const mirrorSuffix = mug.mirrorForSublimation ? '-cermin' : '';
+      downloadDataUrl(
+        dataUrl,
+        `${sanitizeFilename(mug.name)}-${mug.widthMm}x${mug.heightMm}mm${mirrorSuffix}.png`
+      );
+      showToast('Pola wrap mug PNG (300 DPI) berhasil diunduh.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengekspor pola mug.', 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  }, [mug, design, showToast]);
+
+  const handleResetMug = useCallback(() => {
+    setConfirmState({
+      open: true,
+      title: 'Reset desain mug?',
+      description: 'Semua foto, teks, dan warna pada kanvas Custom Mug akan dikembalikan ke setelan awal.',
+      confirmLabel: 'Reset Mug',
+      danger: true,
+      onConfirm: () => {
+        setMug(createDefaultMugDesign());
+        setConfirmState(null);
+        showToast('Desain mug dikembalikan ke setelan awal.');
+      },
+    });
+  }, [showToast]);
+
   // Print handler
-  const handlePrint = useCallback(() => {
+  const handlePrint = useCallback(async () => {
     setSelectedPhotoIndex(null);
     setSelectedStickerId(null);
+    if (view === 'mug') {
+      setIsExporting(true);
+      try {
+        const dataUrl = await exportMugWrapPng(
+          mug,
+          300,
+          mug.layout === 'strip' ? design : undefined,
+          mug.mirrorForSublimation
+        );
+        setMugPrintDataUrl(dataUrl);
+        window.setTimeout(() => window.print(), 100);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal menyiapkan cetak mug.', 'error');
+      } finally {
+        setIsExporting(false);
+      }
+      return;
+    }
     window.setTimeout(() => window.print(), 60);
-  }, []);
+  }, [view, mug, design, showToast]);
 
   // Upload handlers
   const handleUploadSinglePhoto = useCallback(
@@ -840,8 +1008,11 @@ export default function App() {
 
   const canvasStripWidthPx = design.widthMm * CSS_PX_PER_MM * zoomScale;
 
-  // Dynamic @page size matching active print paper mode
-  const dynamicPageCss = `@media print { @page { size: ${printGrid.paper.widthMm}mm ${printGrid.paper.heightMm}mm; margin: 0; } }`;
+  // Dynamic @page size matching active print paper mode (A4 landscape for Custom Mug sublimation)
+  const dynamicPageCss =
+    view === 'mug'
+      ? `@media print { @page { size: 297mm 210mm; margin: 0; } }`
+      : `@media print { @page { size: ${printGrid.paper.widthMm}mm ${printGrid.paper.heightMm}mm; margin: 0; } }`;
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F3F5F8] text-slate-900 dark:bg-[#0F141B] dark:text-slate-100">
@@ -878,6 +1049,7 @@ export default function App() {
           {(
             [
               { id: 'editor', label: 'Desain' },
+              { id: 'mug', label: 'Custom Mug' },
               { id: 'print', label: 'Tata Cetak' },
               { id: 'projects', label: 'Proyek' },
             ] as const
@@ -907,11 +1079,12 @@ export default function App() {
         <div className="flex items-center shrink-0">
           <button
             type="button"
+            disabled={isExporting}
             onClick={handlePrint}
-            className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 whitespace-nowrap shrink-0"
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             <Printer className="h-3.5 w-3.5" />
-            Cetak Strip
+            {view === 'mug' ? 'Cetak Mug' : 'Cetak Strip'}
           </button>
         </div>
       </header>
@@ -1201,6 +1374,20 @@ export default function App() {
         </main>
       )}
 
+      {view === 'mug' && (
+        <MugStudioView
+          mug={mug}
+          stripDesign={design}
+          isExporting={isExporting}
+          onChange={setMug}
+          onUploadPhoto={handleUploadMugPhoto}
+          onUploadMultiplePhotos={handleUploadMultipleMugPhotos}
+          onUploadBgImage={handleUploadMugBgImage}
+          onExportPng={handleExportMugPng}
+          onReset={handleResetMug}
+        />
+      )}
+
       {view === 'print' && (
         <PrintLayoutView
           design={design}
@@ -1278,60 +1465,95 @@ export default function App() {
       )}
 
       {/* Exact Physical Print Layer */}
-      <div
-        className="print-only hidden"
-        style={{
-          position: 'relative',
-          width: `${printGrid.paper.widthMm}mm`,
-          height: `${printGrid.paper.heightMm}mm`,
-          backgroundColor: '#ffffff',
-          overflow: 'hidden',
-        }}
-      >
-        {Array.from({ length: printGrid.actualCopies }).map((_, i) => {
-          const col = i % printGrid.cols;
-          const row = Math.floor(i / printGrid.cols);
-          const leftMm = printGrid.marginX + col * (design.widthMm + printGrid.gap);
-          const topMm = printGrid.marginY + row * (design.heightMm + printGrid.gap);
-          const isCustomSlot =
-            printSettings.slotMode === 'custom' && printSettings.paper !== 'single';
-          const rawOverride = isCustomSlot ? printSlotOverrides[i] : undefined;
-          const effectiveDesign: StripDesign = rawOverride
-            ? {
-                ...rawOverride,
-                widthMm: design.widthMm,
-                heightMm: design.heightMm,
-                shape: design.shape,
-              }
-            : design;
-          return (
+      {view === 'mug' ? (
+        <div
+          className="print-only hidden items-center justify-center"
+          style={{
+            width: '297mm',
+            height: '210mm',
+            backgroundColor: '#ffffff',
+            overflow: 'hidden',
+          }}
+        >
+          {mugPrintDataUrl && (
             <div
-              key={i}
-              className="print-strip-item"
               style={{
-                position: 'absolute',
-                left: `${leftMm}mm`,
-                top: `${topMm}mm`,
-                padding:
-                  printSettings.showCutMarks && printSettings.paper !== 'single' ? '1.2mm' : 0,
-                margin:
-                  printSettings.showCutMarks && printSettings.paper !== 'single' ? '-1.2mm' : 0,
-                borderRadius: (design.shape ?? 'rect') === 'circle' ? '50%' : undefined,
-                border:
-                  printSettings.showCutMarks && printSettings.paper !== 'single'
-                    ? '0.2mm dashed rgba(100, 116, 139, 0.6)'
-                    : 'none',
+                width: `${mug.widthMm}mm`,
+                height: `${mug.heightMm}mm`,
+                padding: '1.2mm',
+                boxSizing: 'content-box',
+                border: '0.25mm dashed rgba(100, 116, 139, 0.7)',
               }}
             >
-              <PhotoStripView
-                design={effectiveDesign}
-                widthPx={design.widthMm * CSS_PX_PER_MM}
-                showEmptyHint={false}
+              <img
+                src={mugPrintDataUrl}
+                alt="Pola cetak wrap mug"
+                style={{
+                  width: `${mug.widthMm}mm`,
+                  height: `${mug.heightMm}mm`,
+                  display: 'block',
+                  objectFit: 'fill',
+                }}
               />
             </div>
-          );
-        })}
-      </div>
+          )}
+        </div>
+      ) : (
+        <div
+          className="print-only hidden"
+          style={{
+            position: 'relative',
+            width: `${printGrid.paper.widthMm}mm`,
+            height: `${printGrid.paper.heightMm}mm`,
+            backgroundColor: '#ffffff',
+            overflow: 'hidden',
+          }}
+        >
+          {Array.from({ length: printGrid.actualCopies }).map((_, i) => {
+            const col = i % printGrid.cols;
+            const row = Math.floor(i / printGrid.cols);
+            const leftMm = printGrid.marginX + col * (design.widthMm + printGrid.gap);
+            const topMm = printGrid.marginY + row * (design.heightMm + printGrid.gap);
+            const isCustomSlot =
+              printSettings.slotMode === 'custom' && printSettings.paper !== 'single';
+            const rawOverride = isCustomSlot ? printSlotOverrides[i] : undefined;
+            const effectiveDesign: StripDesign = rawOverride
+              ? {
+                  ...rawOverride,
+                  widthMm: design.widthMm,
+                  heightMm: design.heightMm,
+                  shape: design.shape,
+                }
+              : design;
+            return (
+              <div
+                key={i}
+                className="print-strip-item"
+                style={{
+                  position: 'absolute',
+                  left: `${leftMm}mm`,
+                  top: `${topMm}mm`,
+                  padding:
+                    printSettings.showCutMarks && printSettings.paper !== 'single' ? '1.2mm' : 0,
+                  margin:
+                    printSettings.showCutMarks && printSettings.paper !== 'single' ? '-1.2mm' : 0,
+                  borderRadius: (design.shape ?? 'rect') === 'circle' ? '50%' : undefined,
+                  border:
+                    printSettings.showCutMarks && printSettings.paper !== 'single'
+                      ? '0.2mm dashed rgba(100, 116, 139, 0.6)'
+                      : 'none',
+                }}
+              >
+                <PhotoStripView
+                  design={effectiveDesign}
+                  widthPx={design.widthMm * CSS_PX_PER_MM}
+                  showEmptyHint={false}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Offline Indicator */}
       {!isOnline && (
