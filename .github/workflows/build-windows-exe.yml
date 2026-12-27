@@ -209,6 +209,7 @@ jobs:
             'tsconfig.json',
             'vite.config.ts',
             'electron-builder.json',
+            'capacitor.config.json',
             'README.md',
             '.env.example'
           )

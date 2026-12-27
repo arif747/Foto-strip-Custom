@@ -8,11 +8,11 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { formatStripDimension } from '../constants/presets';
-import type { SavedProject, StripDesign } from '../types/strip';
-import { formatIndonesianDate } from '../utils/image';
-import { PhotoStripView } from './PhotoStripView';
-import { PWAInstallButton } from './PWAInstallButton';
+import { formatStripDimension } from '../../strip/constants/presets';
+import type { SavedProject, StripDesign } from '../../strip/types/strip';
+import { formatIndonesianDate } from '../../../shared/utils/image';
+import { PhotoStripView } from '../../strip/components/PhotoStripView';
+import { PWAInstallButton } from '../../../shared/components/PWAInstallButton';
 
 interface ProjectsViewProps {
   currentDesign: StripDesign;
@@ -40,12 +40,12 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   const importRef = useRef<HTMLInputElement | null>(null);
 
   return (
-    <div className="no-print flex-1 overflow-y-auto px-6 py-8 lg:px-10">
+    <div className="no-print flex-1 overflow-y-auto px-4 py-5 pb-24 lg:px-6 lg:py-5 lg:pb-6">
       <div className="mx-auto max-w-6xl">
         {/* Header Row */}
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 dark:border-slate-800 md:flex-row md:items-end">
+        <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800 md:flex-row md:items-end">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Proyek Tersimpan
             </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -97,7 +97,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
 
         {/* Projects Grid */}
         {projects.length === 0 ? (
-          <div className="mt-10 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-[#161D27]">
+          <div className="mt-10 flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-[#121923]">
             <div className="mb-5 rounded-lg bg-slate-100 p-4 dark:bg-slate-800/80">
               <PhotoStripView design={currentDesign} widthPx={56} showEmptyHint={false} />
             </div>
@@ -127,18 +127,18 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             </div>
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {projects.map((project) => (
               <div
                 key={project.id}
-                className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#161D27]"
+                className="flex flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white transition-shadow hover:shadow-md dark:border-slate-800/80 dark:bg-[#121923]"
               >
-                <div className="studio-grid flex h-56 items-center justify-center border-b border-slate-200 p-4 dark:border-slate-800">
+                <div className="studio-grid flex h-44 items-center justify-center border-b border-slate-200 p-3 dark:border-slate-800">
                   <div className={`shadow-md ${(project.design.shape ?? 'rect') === 'circle' ? 'rounded-full' : ''}`}>
-                    <PhotoStripView design={project.design} widthPx={78} />
+                    <PhotoStripView design={project.design} widthPx={64} />
                   </div>
                 </div>
-                <div className="flex flex-1 flex-col p-4">
+                <div className="flex flex-1 flex-col p-3">
                   <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
                     {project.name}
                   </div>

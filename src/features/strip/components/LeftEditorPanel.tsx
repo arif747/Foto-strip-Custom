@@ -181,10 +181,10 @@ export const LeftEditorPanel: React.FC<LeftEditorPanelProps> = ({
   const hasAnyPhoto = design.photos.some((p) => Boolean(p.src));
 
   return (
-    <aside className="no-print flex w-full shrink-0 flex-col border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-[#161D27] lg:h-full lg:w-[336px] lg:border-r lg:border-b-0">
+    <aside className="no-print order-2 flex w-full shrink-0 flex-col border-t border-slate-200/80 bg-white dark:border-slate-800/80 dark:bg-[#121923] lg:order-1 lg:h-full lg:w-[288px] lg:border-t-0 lg:border-r">
       {/* Segmented Tabs */}
-      <div className="border-b border-slate-200 p-3 dark:border-slate-800">
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-900">
+      <div className="border-b border-slate-200 p-2 dark:border-slate-800">
+        <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-900">
           {TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -192,7 +192,7 @@ export const LeftEditorPanel: React.FC<LeftEditorPanelProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => onTabChange(tab.id)}
-                className={`flex items-center justify-center gap-1 rounded-md px-2 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`flex items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
                   active
                     ? 'bg-white text-blue-600 shadow-xs dark:bg-slate-800 dark:text-blue-400'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -207,13 +207,13 @@ export const LeftEditorPanel: React.FC<LeftEditorPanelProps> = ({
       </div>
 
       {/* Panel Content */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-3">
         {activeTab === 'photos' && (
-          <div className="space-y-5">
+          <div className="space-y-3.5">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Upload Foto</h2>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Masukkan hingga 3 foto sekaligus atau tarik file langsung ke slot di kanvas.
+              <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-100">Upload Foto</h2>
+              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                Pilih hingga 3 foto atau tarik langsung ke slot kanvas.
               </p>
 
               <input
@@ -240,21 +240,21 @@ export const LeftEditorPanel: React.FC<LeftEditorPanelProps> = ({
                     onUploadMultiplePhotos(e.dataTransfer.files);
                   }
                 }}
-                className="mt-3 flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center transition-colors hover:border-blue-500 hover:bg-blue-50/40 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-blue-500 dark:hover:bg-blue-950/20"
+                className="mt-2 flex w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-center transition-colors hover:border-blue-500 hover:bg-blue-50/40 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-blue-500 dark:hover:bg-blue-950/20"
               >
-                <Upload className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <Upload className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
                   Pilih 3 Foto Sekaligus
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  JPG, PNG, atau WebP · Bisa seret & lepas
+                <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                  JPG, PNG, WebP · Seret &amp; lepas
                 </span>
               </button>
             </div>
 
-            <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                   {currentPhotoCount === 1 ? 'Slot Foto (1 Foto)' : 'Slot Foto (1 – 3)'}
                 </h3>
                 {hasAnyPhoto && (

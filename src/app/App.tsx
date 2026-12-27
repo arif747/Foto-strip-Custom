@@ -1,28 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CheckCircle2,
   Download,
-  Info,
-  Printer,
+  Moon,
   Redo2,
   Save,
+  Sun,
   Undo2,
-  WifiOff,
   ZoomIn,
   ZoomOut,
-  AlertCircle,
 } from 'lucide-react';
-import { ConfirmModal } from './components/ConfirmModal';
-import { LeftEditorPanel } from './components/LeftEditorPanel';
-import { MugStudioView } from './components/MugStudioView';
-import { PhotoStripView } from './components/PhotoStripView';
-import { PrintLayoutView } from './components/PrintLayoutView';
-import { ProjectsView } from './components/ProjectsView';
-import { RightInspectorPanel } from './components/RightInspectorPanel';
-import {
-  STORAGE_MUG_KEY,
-  createDefaultMugDesign,
-} from './constants/mugPresets';
+import { AppHeader } from '../components/layout/AppHeader';
+import { MobileBottomNav } from '../components/layout/MobileBottomNav';
+import { ToastBanner } from '../components/layout/ToastBanner';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { LeftEditorPanel } from '../features/strip/components/LeftEditorPanel';
+import { PhotoStripView } from '../features/strip/components/PhotoStripView';
+import { RightInspectorPanel } from '../features/strip/components/RightInspectorPanel';
 import {
   STORAGE_CURRENT_KEY,
   STORAGE_DARKMODE_KEY,
@@ -31,8 +24,7 @@ import {
   THEME_PRESETS,
   createDefaultDesign,
   formatStripDimension,
-} from './constants/presets';
-import { useOnlineStatus } from './hooks/useOnlineStatus';
+} from '../features/strip/constants/presets';
 import type {
   AppView,
   EditorTab,
@@ -48,19 +40,27 @@ import type {
   StripShape,
   StripSizePreset,
   ToastMessage,
-} from './types/strip';
-import type { MugDesign } from './types/mug';
+} from '../features/strip/types/strip';
 import {
   computePrintGrid,
   exportPrintSheetPng,
   exportSingleStripPng,
-} from './utils/exportCanvas';
+} from '../features/strip/utils/exportCanvas';
+import { MugStudioView } from '../features/mug/components/MugStudioView';
+import {
+  STORAGE_MUG_KEY,
+  createDefaultMugDesign,
+} from '../features/mug/constants/mugPresets';
+import type { MugDesign } from '../features/mug/types/mug';
+import { exportMugWrapPng } from '../features/mug/utils/mugCanvas';
+import { PrintLayoutView } from '../features/print/components/PrintLayoutView';
+import { ProjectsView } from '../features/projects/components/ProjectsView';
+import { useOnlineStatus } from '../shared/hooks/useOnlineStatus';
 import {
   downloadDataUrl,
   readImageFileOptimized,
   sanitizeFilename,
-} from './utils/image';
-import { exportMugWrapPng } from './utils/mugCanvas';
+} from '../shared/utils/image';
 
 const CSS_PX_PER_MM = 96 / 25.4;
 
@@ -1015,7 +1015,7 @@ export default function App() {
       : `@media print { @page { size: ${printGrid.paper.widthMm}mm ${printGrid.paper.heightMm}mm; margin: 0; } }`;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#F3F5F8] text-slate-900 dark:bg-[#0F141B] dark:text-slate-100">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#F4F6FA] text-slate-900 dark:bg-[#0B1018] dark:text-slate-100">
       <style>{dynamicPageCss}</style>
 
       {/* Hidden single photo replacement picker */}
@@ -1033,65 +1033,17 @@ export default function App() {
         }}
       />
 
-      {/* Top Bar — 3-Zone Contract */}
-      <header className="no-print flex h-14 shrink-0 items-center justify-between gap-8 border-b border-slate-200 bg-white px-5 dark:border-slate-800 dark:bg-[#161D27]">
-        {/* Zone 1: Single-line Brand Title */}
-        <button
-          type="button"
-          onClick={() => setView('editor')}
-          className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
-        >
-          Custom Foto Strip
-        </button>
-
-        {/* Zone 2: Clean Text Nav Links */}
-        <nav className="flex items-center gap-6 text-sm font-medium">
-          {(
-            [
-              { id: 'editor', label: 'Desain' },
-              { id: 'mug', label: 'Custom Mug' },
-              { id: 'print', label: 'Tata Cetak' },
-              { id: 'projects', label: 'Proyek' },
-            ] as const
-          ).map((item) => {
-            const active = view === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setView(item.id)}
-                className={`relative py-1 transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'font-semibold text-blue-600 dark:text-blue-400'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-                }`}
-              >
-                {item.label}
-                {active && (
-                  <span className="absolute right-0 -bottom-[17px] left-0 h-[2px] bg-blue-600 dark:bg-blue-400" />
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Zone 3: 1 Primary Action */}
-        <div className="flex items-center shrink-0">
-          <button
-            type="button"
-            disabled={isExporting}
-            onClick={handlePrint}
-            className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap shrink-0"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            {view === 'mug' ? 'Cetak Mug' : 'Cetak Strip'}
-          </button>
-        </div>
-      </header>
+      {/* Modern 3-Zone Header */}
+      <AppHeader
+        view={view}
+        isExporting={isExporting}
+        onChangeView={setView}
+        onPrint={handlePrint}
+      />
 
       {/* Main Content */}
       {view === 'editor' && (
-        <main className="no-print flex flex-1 min-h-0 flex-col lg:flex-row">
+        <main className="no-print flex flex-1 min-h-0 flex-col overflow-y-auto pb-20 lg:flex-row lg:overflow-hidden lg:pb-0">
           <LeftEditorPanel
             design={design}
             activeTab={editorTab}
@@ -1199,10 +1151,10 @@ export default function App() {
             }
           />
 
-          {/* Center Studio Canvas */}
-          <section className="flex flex-1 min-w-0 min-h-0 flex-col">
+          {/* Center Studio Canvas (shown first on Android/mobile) */}
+          <section className="order-1 flex shrink-0 flex-col lg:order-2 lg:flex-1 lg:min-w-0 lg:min-h-0">
             {/* Compact Studio Toolbar */}
-            <div className="flex items-center justify-between gap-3 overflow-x-auto border-b border-slate-200 bg-white/90 px-4 py-2 dark:border-slate-800 dark:bg-[#161D27]/90">
+            <div className="flex items-center justify-between gap-2 overflow-x-auto border-b border-slate-200/80 bg-white/90 px-3 py-1.5 backdrop-blur-sm dark:border-slate-800/80 dark:bg-[#121923]/90">
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
@@ -1267,8 +1219,17 @@ export default function App() {
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  onClick={() => setDarkMode((d) => !d)}
+                  aria-label="Ubah tema gelap atau terang"
+                  title={darkMode ? 'Mode Terang' : 'Mode Gelap'}
+                  className="rounded-lg border border-slate-200 p-1.5 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 xl:hidden"
+                >
+                  {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  type="button"
                   onClick={handleSaveProject}
-                  className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap"
+                  className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap"
                 >
                   <Save className="h-3.5 w-3.5" />
                   Simpan
@@ -1277,7 +1238,7 @@ export default function App() {
                   type="button"
                   disabled={isExporting}
                   onClick={handleExportSinglePng}
-                  className="flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 whitespace-nowrap"
+                  className="flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-50 whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" />
                   {isExporting ? 'Mengekspor...' : 'Unduh PNG'}
@@ -1287,7 +1248,7 @@ export default function App() {
 
             {/* Interactive Canvas Viewport */}
             <div
-              className="studio-grid flex flex-1 items-center justify-center overflow-auto p-6 lg:p-10"
+              className="studio-grid flex min-h-[360px] flex-1 items-center justify-center overflow-auto p-6 lg:min-h-0 lg:p-10"
               onClick={() => {
                 setSelectedPhotoIndex(null);
                 setSelectedStickerId(null);
@@ -1555,37 +1516,11 @@ export default function App() {
         </div>
       )}
 
-      {/* Offline Indicator */}
-      {!isOnline && (
-        <div className="no-print fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white shadow-lg">
-          <WifiOff className="h-3.5 w-3.5" />
-          <span>Mode Offline — Data tersimpan di perangkat</span>
-        </div>
-      )}
+      {/* Mobile Thumb-Zone Bottom Navigation (Android APK/AAB) */}
+      <MobileBottomNav view={view} onChangeView={setView} />
 
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          key={toast.id}
-          role="status"
-          className={`no-print fixed right-4 bottom-4 z-50 flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-semibold shadow-lg ${
-            toast.tone === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
-              : toast.tone === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200'
-              : 'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
-          }`}
-        >
-          {toast.tone === 'success' ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-          ) : toast.tone === 'error' ? (
-            <AlertCircle className="h-4 w-4 shrink-0" />
-          ) : (
-            <Info className="h-4 w-4 shrink-0" />
-          )}
-          <span>{toast.text}</span>
-        </div>
-      )}
+      {/* Offline & Toast Notifications */}
+      <ToastBanner toast={toast} isOnline={isOnline} />
 
       {/* Confirmation Modal */}
       {confirmState && (

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { PHOTO_FILTER_OPTIONS, formatStripDimension } from '../constants/presets';
 import type { PhotoSlot, StickerItem, StripDesign } from '../types/strip';
-import { PWAInstallButton } from './PWAInstallButton';
+import { PWAInstallButton } from '../../../shared/components/PWAInstallButton';
 
 interface RightInspectorPanelProps {
   design: StripDesign;
@@ -52,9 +52,9 @@ export const RightInspectorPanel: React.FC<RightInspectorPanelProps> = ({
     selectedPhotoIndex !== null ? design.photos[selectedPhotoIndex] : null;
 
   return (
-    <aside className="no-print hidden shrink-0 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#161D27] xl:flex xl:h-full xl:w-[276px]">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+    <aside className="no-print hidden shrink-0 flex-col border-l border-slate-200/80 bg-white dark:border-slate-800/80 dark:bg-[#121923] xl:order-3 xl:flex xl:h-full xl:w-[236px]">
+      <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+        <span className="text-[11px] font-semibold text-slate-900 dark:text-slate-100">
           {selectedSticker
             ? 'Inspektor Stiker'
             : selectedPhoto
@@ -72,7 +72,7 @@ export const RightInspectorPanel: React.FC<RightInspectorPanelProps> = ({
         </button>
       </div>
 
-      <div className="flex-1 space-y-5 overflow-y-auto p-4">
+      <div className="flex-1 space-y-3.5 overflow-y-auto p-3">
         {/* Selected Sticker Controls */}
         {selectedSticker ? (
           <div className="space-y-4">

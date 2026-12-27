@@ -17,9 +17,9 @@ import {
   MUG_SIZE_PRESETS,
   MUG_THEME_PRESETS,
 } from '../constants/mugPresets';
-import { PHOTO_FILTER_OPTIONS, formatMmValue } from '../constants/presets';
+import { PHOTO_FILTER_OPTIONS, formatMmValue } from '../../strip/constants/presets';
 import type { MugDesign, MugPreviewMode } from '../types/mug';
-import type { PhotoFilter, PhotoSlot, StripDesign } from '../types/strip';
+import type { PhotoFilter, PhotoSlot, StripDesign } from '../../strip/types/strip';
 import { getMugPhotoSlotRects, renderMugWrapToCanvas } from '../utils/mugCanvas';
 import { MugPreview3D } from './MugPreview3D';
 
@@ -128,7 +128,7 @@ export const MugStudioView: React.FC<MugStudioViewProps> = ({
   };
 
   return (
-    <main className="no-print flex flex-1 min-h-0 flex-col lg:flex-row">
+    <main className="no-print flex flex-1 min-h-0 flex-col overflow-y-auto pb-20 lg:flex-row lg:overflow-hidden lg:pb-0">
       {/* Hidden file pickers */}
       <input
         ref={slotInputRef}
@@ -171,9 +171,9 @@ export const MugStudioView: React.FC<MugStudioViewProps> = ({
       />
 
       {/* Left Mug Editor Panel */}
-      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-[#161D27] lg:h-full lg:w-[340px] lg:border-r lg:border-b-0">
+      <aside className="order-2 flex w-full shrink-0 flex-col border-t border-slate-200/80 bg-white dark:border-slate-800/80 dark:bg-[#121923] lg:order-1 lg:h-full lg:w-[292px] lg:border-t-0 lg:border-r">
         {/* Segmented Panel Tabs */}
-        <div className="grid grid-cols-3 border-b border-slate-200 p-2 dark:border-slate-800">
+        <div className="grid grid-cols-3 gap-0.5 border-b border-slate-200 p-2 dark:border-slate-800">
           {(
             [
               { id: 'photos', label: 'Foto', icon: ImageIcon },
@@ -202,7 +202,7 @@ export const MugStudioView: React.FC<MugStudioViewProps> = ({
         </div>
 
         {/* Tab Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-5">
+        <div className="flex-1 overflow-y-auto p-3 space-y-3.5">
           {leftTab === 'photos' && (
             <>
               <div className="space-y-2">
@@ -960,9 +960,9 @@ export const MugStudioView: React.FC<MugStudioViewProps> = ({
       </aside>
 
       {/* Center Mug Studio Viewport */}
-      <section className="flex flex-1 min-w-0 min-h-0 flex-col">
+      <section className="order-1 flex shrink-0 flex-col lg:order-2 lg:flex-1 lg:min-w-0 lg:min-h-0">
         {/* Compact Toolbar */}
-        <div className="flex items-center justify-between gap-3 overflow-x-auto border-b border-slate-200 bg-white/90 px-4 py-2 dark:border-slate-800 dark:bg-[#161D27]/90">
+        <div className="flex items-center justify-between gap-2 overflow-x-auto border-b border-slate-200/80 bg-white/90 px-3 py-2 backdrop-blur-sm dark:border-slate-800/80 dark:bg-[#121923]/90 lg:px-4">
           <div className="flex items-center gap-2 shrink-0">
             <input
               type="text"
@@ -1031,21 +1031,27 @@ export const MugStudioView: React.FC<MugStudioViewProps> = ({
           </div>
         </div>
 
-        {/* Workspace Area */}
-        <div className="studio-grid flex flex-1 flex-col items-center justify-center gap-6 overflow-auto p-6">
+        {/* Workspace Area — side-by-side on xl desktop in split mode */}
+        <div
+          className={`studio-grid flex flex-1 items-center justify-center overflow-auto p-4 lg:p-5 ${
+            previewMode === 'split'
+              ? 'flex-col gap-5 xl:flex-row xl:gap-6'
+              : 'flex-col gap-4'
+          }`}
+        >
           {(previewMode === 'split' || previewMode === '3d') && (
-            <div className="flex flex-col items-center">
+            <div className="flex shrink-0 flex-col items-center">
               <MugPreview3D
                 mug={mug}
                 stripDesign={stripDesign}
                 rotationDeg={rotationDeg}
                 onRotationChange={setRotationDeg}
-                width={previewMode === '3d' ? 540 : 440}
-                height={previewMode === '3d' ? 420 : 320}
+                width={previewMode === '3d' ? 500 : 350}
+                height={previewMode === '3d' ? 390 : 285}
               />
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-                <span className="mr-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  Geser mug untuk putar ·
+              <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
+                <span className="mr-1 text-[10px] text-slate-500 dark:text-slate-400">
+                  Geser putar ·
                 </span>
                 {(
                   [
@@ -1059,7 +1065,7 @@ export const MugStudioView: React.FC<MugStudioViewProps> = ({
                     key={ang.label}
                     type="button"
                     onClick={() => setRotationDeg(ang.deg)}
-                    className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors whitespace-nowrap ${
                       Math.abs(rotationDeg - ang.deg) < 16
                         ? 'border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/40 dark:text-blue-300'
                         : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
@@ -1073,7 +1079,11 @@ export const MugStudioView: React.FC<MugStudioViewProps> = ({
           )}
 
           {(previewMode === 'split' || previewMode === 'flat') && (
-            <div className="flex w-full max-w-[820px] flex-col items-center">
+            <div
+              className={`flex w-full flex-col items-center ${
+                previewMode === 'split' ? 'max-w-[540px] flex-1' : 'max-w-[820px]'
+              }`}
+            >
               <div className="mb-1.5 flex w-full items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                 <span>
                   Pola Cetak Datar (Wrap) · Klik area foto untuk unggah/ganti

@@ -1,0 +1,117 @@
+name: Android APK & AAB Packaging — Cloud Build Edition
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Bangun file Android APK (siap install langsung)'
+        required: true
+        type: boolean
+        default: true
+      build_aab:
+        description: 'Bangun file Android AAB (siap upload Play Store)'
+        required: true
+        type: boolean
+        default: true
+      retention_days:
+        description: 'Masa Retensi Artifact (Hari)'
+        required: false
+        type: number
+        default: 30
+  push:
+    tags:
+      - 'android-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build Android APK & AAB (Capacitor + Gradle)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Kode Sumber
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Siapkan Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Siapkan Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Pasang Dependensi & Build Web (dist/)
+        run: |
+          rm -f package-lock.json bun.lock bun.lockb
+          npm install --legacy-peer-deps
+          npx tsc --noEmit
+          npm run build
+          test -f dist/index.html
+
+      - name: Inisialisasi & Sinkronisasi Capacitor Android
+        run: |
+          npm install --no-save --legacy-peer-deps @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Siapkan Keystore Release (Jika Secret Tersedia)
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release-keystore.jks
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Menggunakan release keystore dari GitHub Secrets."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "Secret keystore tidak ditemukan — membangun Debug APK & Release AAB siap tanda tangan."
+          fi
+
+      - name: Bangun Android APK & AAB via Gradle
+        run: |
+          chmod +x android/gradlew
+          mkdir -p ANDROID_DOWNLOAD
+          if [ "${{ github.event.inputs.build_apk }}" != "false" ]; then
+            ./android/gradlew -p android assembleDebug --no-daemon
+            cp android/app/build/outputs/apk/debug/app-debug.apk ANDROID_DOWNLOAD/Custom-Foto-Strip-debug.apk
+          fi
+          if [ "${{ github.event.inputs.build_aab }}" != "false" ]; then
+            ./android/gradlew -p android bundleRelease --no-daemon
+            cp android/app/build/outputs/bundle/release/app-release.aab ANDROID_DOWNLOAD/Custom-Foto-Strip-release.aab
+          fi
+          ls -lh ANDROID_DOWNLOAD/
+
+      - name: Hitung SHA256 Checksum & Ringkasan
+        run: |
+          cd ANDROID_DOWNLOAD
+          sha256sum * > SHA256_CHECKSUMS.txt
+          cat SHA256_CHECKSUMS.txt
+          {
+            echo "# Hasil Build Android — Custom Foto Strip"
+            echo "| Berkas | Ukuran |"
+            echo "|---|---|"
+            for f in *.apk *.aab; do
+              [ -f "$f" ] && echo "| \`$f\` | $(du -h "$f" | cut -f1) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Unggah Artifact (ANDROID-AAB-APK-PACKAGE)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ANDROID-AAB-APK-PACKAGE
+          path: ANDROID_DOWNLOAD/
+          retention-days: ${{ github.event.inputs.retention_days || 30 }}
+          if-no-files-found: error

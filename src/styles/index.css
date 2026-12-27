@@ -12,6 +12,7 @@
   #root {
     height: 100%;
     font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
   }
 
   button:not(:disabled),
@@ -41,10 +42,10 @@
     border-radius: 6px;
   }
 
-  /* Subtle Windows-style scrollbars */
+  /* Subtle modern scrollbars */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
 
   ::-webkit-scrollbar-track {
@@ -52,22 +53,34 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(100, 116, 139, 0.28);
+    background: rgba(100, 116, 139, 0.24);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(100, 116, 139, 0.45);
+    background: rgba(100, 116, 139, 0.42);
   }
 }
 
+/* Android / Capacitor safe-area insets */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Refined Studio Canvas Grid */
 .studio-grid {
-  background-image: radial-gradient(rgba(15, 23, 42, 0.12) 1px, transparent 1px);
+  background-color: #f4f6fa;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.09) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
 .dark .studio-grid {
-  background-image: radial-gradient(rgba(226, 232, 240, 0.1) 1px, transparent 1px);
+  background-color: #0b1018;
+  background-image: radial-gradient(rgba(226, 232, 240, 0.08) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
@@ -76,7 +89,7 @@ input[type="range"] {
   accent-color: #2563eb;
 }
 
-/* Strict Print Output */
+/* Strict Physical Print Output */
 @media print {
   html,
   body,

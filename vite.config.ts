@@ -18,7 +18,7 @@ export default defineConfig(() => {
           id: '/',
           name: 'Custom Foto Strip',
           short_name: 'Foto Strip',
-          description: 'Aplikasi desktop Windows untuk mendesain, mengedit, mengekspor PNG 300 DPI, dan mencetak foto strip kustom secara offline.',
+          description: 'Aplikasi desain foto strip & custom mug modern untuk Android, Windows, dan Web dengan ekspor PNG 300 DPI serta cetak siap pakai.',
           theme_color: '#111827',
           background_color: '#f3f5f8',
           display: 'standalone',

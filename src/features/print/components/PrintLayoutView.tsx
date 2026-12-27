@@ -7,15 +7,15 @@ import {
   RotateCcw,
   Upload,
 } from 'lucide-react';
-import { formatStripDimension } from '../constants/presets';
+import { formatStripDimension } from '../../strip/constants/presets';
 import type {
   PrintPaperMode,
   PrintSettings,
   SavedProject,
   StripDesign,
-} from '../types/strip';
-import { computePrintGrid } from '../utils/exportCanvas';
-import { PhotoStripView } from './PhotoStripView';
+} from '../../strip/types/strip';
+import { computePrintGrid } from '../../strip/utils/exportCanvas';
+import { PhotoStripView } from '../../strip/components/PhotoStripView';
 
 interface PrintLayoutViewProps {
   design: StripDesign;
@@ -62,8 +62,8 @@ export const PrintLayoutView: React.FC<PrintLayoutViewProps> = ({
   const activeUploadSlotRef = useRef<number>(0);
 
   const grid = computePrintGrid(design, settings);
-  const previewMaxH = 540;
-  const previewMaxW = 680;
+  const previewMaxH = 500;
+  const previewMaxW = 640;
   const pxPerMm = Math.min(previewMaxW / grid.paper.widthMm, previewMaxH / grid.paper.heightMm);
   const sheetW = grid.paper.widthMm * pxPerMm;
   const sheetH = grid.paper.heightMm * pxPerMm;
@@ -94,7 +94,7 @@ export const PrintLayoutView: React.FC<PrintLayoutViewProps> = ({
   };
 
   return (
-    <div className="no-print flex flex-1 min-h-0 flex-col lg:flex-row">
+    <div className="no-print flex flex-1 min-h-0 flex-col overflow-y-auto pb-20 lg:flex-row lg:overflow-hidden lg:pb-0">
       {/* Hidden file pickers */}
       <input
         ref={slotFileInputRef}
@@ -124,15 +124,15 @@ export const PrintLayoutView: React.FC<PrintLayoutViewProps> = ({
       />
 
       {/* Left Print Config */}
-      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#161D27] lg:h-full lg:w-[360px] lg:overflow-y-auto lg:border-r lg:border-b-0">
+      <aside className="order-2 flex w-full shrink-0 flex-col border-t border-slate-200/80 bg-white p-3.5 dark:border-slate-800/80 dark:bg-[#121923] lg:order-1 lg:h-full lg:w-[304px] lg:overflow-y-auto lg:border-t-0 lg:border-r">
         <div>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Tata Letak Cetak</h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Cetak ukuran strip asli atau susun banyak strip (sama maupun beda-beda foto) di kertas 4R/A4.
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Tata Letak Cetak</h2>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+            Cetak ukuran asli atau susun banyak strip (sama / beda foto) di 4R atau A4.
           </p>
         </div>
 
-        <div className="mt-4 space-y-2">
+        <div className="mt-3 space-y-1.5">
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Ukuran Kertas</span>
           <div className="space-y-1.5">
             {PAPER_MODES.map((m) => {
@@ -419,7 +419,7 @@ export const PrintLayoutView: React.FC<PrintLayoutViewProps> = ({
       </aside>
 
       {/* Right Paper Preview */}
-      <div className="studio-grid flex flex-1 flex-col items-center justify-center overflow-auto p-6 lg:p-10">
+      <div className="studio-grid order-1 flex shrink-0 flex-col items-center justify-center overflow-auto p-4 lg:order-2 lg:flex-1 lg:p-6">
         <div className="mb-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <span className="font-semibold text-slate-700 dark:text-slate-200">{grid.paper.label}</span>
           <span aria-hidden="true">·</span>

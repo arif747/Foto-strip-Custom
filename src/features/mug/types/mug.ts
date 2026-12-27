@@ -1,4 +1,4 @@
-import type { PhotoFilter, PhotoSlot } from './strip';
+import type { PhotoFilter, PhotoSlot } from '../../strip/types/strip';
 
 export type MugLayoutMode = 'full' | 'dual' | 'collage3' | 'strip';
 

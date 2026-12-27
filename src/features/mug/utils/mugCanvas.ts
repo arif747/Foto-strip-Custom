@@ -1,7 +1,7 @@
-import { getFilterCss } from '../constants/presets';
+import { getFilterCss } from '../../strip/constants/presets';
 import type { MugDesign } from '../types/mug';
-import type { PhotoSlot, StripDesign } from '../types/strip';
-import { renderStripToCanvas } from './exportCanvas';
+import type { PhotoSlot, StripDesign } from '../../strip/types/strip';
+import { renderStripToCanvas } from '../../strip/utils/exportCanvas';
 
 export interface RectPct {
   xPct: number;

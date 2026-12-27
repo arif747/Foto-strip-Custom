@@ -2,7 +2,7 @@
   "name": "custom-foto-strip",
   "private": true,
   "version": "1.0.0",
-  "description": "Aplikasi desktop Windows untuk mendesain, mengedit, mengekspor PNG 300 DPI, dan mencetak foto strip kustom secara offline.",
+  "description": "Aplikasi desain Foto Strip & Custom Mug modern untuk Android (APK/AAB), Windows (EXE), dan Web/PWA offline.",
   "author": "BY: ARIF_RAIDER",
   "type": "module",
   "main": "electron/main.cjs",
@@ -10,9 +10,13 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "clean": "rm -rf dist dist-electron server.js",
+    "clean": "rm -rf dist dist-electron server.js ANDROID_DOWNLOAD",
     "lint": "tsc --noEmit",
-    "electron:build": "vite build && electron-builder --win"
+    "electron:build": "vite build && electron-builder --win",
+    "android:sync": "vite build && npx cap sync android",
+    "android:open": "npx cap open android",
+    "android:apk": "vite build && npx cap sync android && ./android/gradlew -p android assembleDebug",
+    "android:aab": "vite build && npx cap sync android && ./android/gradlew -p android bundleRelease"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

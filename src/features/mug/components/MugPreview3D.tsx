@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import type { MugDesign } from '../types/mug';
-import type { StripDesign } from '../types/strip';
+import type { StripDesign } from '../../strip/types/strip';
 import { renderMugWrapToCanvas } from '../utils/mugCanvas';
 
 interface MugPreview3DProps {
